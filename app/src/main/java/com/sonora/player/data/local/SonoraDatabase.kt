@@ -53,7 +53,7 @@ class SonoraConverters {
         MonthlyStatsCacheEntity::class,
         WrappedArchiveEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(SonoraConverters::class)

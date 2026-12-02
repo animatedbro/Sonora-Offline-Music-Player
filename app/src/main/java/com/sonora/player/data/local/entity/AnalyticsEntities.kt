@@ -36,11 +36,12 @@ data class PlayEventEntity(
 
 @Entity(
     tableName = "daily_recommendations",
-    primaryKeys = ["dateKey", "position"],
-    indices = [Index(value = ["dateKey"]), Index(value = ["songId"])]
+    primaryKeys = ["dateKey", "isPack", "position"],
+    indices = [Index(value = ["dateKey", "isPack"]), Index(value = ["songId"])]
 )
 data class DailyRecommendationEntity(
     val dateKey: String,
+    val isPack: Boolean = false,
     val position: Int,
     val songId: Long,
     val reason: String,

@@ -96,7 +96,7 @@ fun DailyPackScreen(
     viewModel: SonoraMainViewModel,
     onFinishToHome: () -> Unit
 ) {
-    val dailyFive by viewModel.dailyFive.collectAsState()
+    val dailyFive by viewModel.dailyPack.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
     val prefs by viewModel.preferences.collectAsState()
     val haptic = LocalHapticFeedback.current

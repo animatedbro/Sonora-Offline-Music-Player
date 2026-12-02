@@ -120,12 +120,12 @@ interface PlayEventDao {
     """)
     fun observeLateNightSongs(limit: Int): Flow<List<SongEntity>>
 
-    // Daily Five
-    @Query("SELECT * FROM daily_recommendations WHERE dateKey = :dateKey ORDER BY position ASC")
-    fun observeDailyRecommendations(dateKey: String): Flow<List<DailyRecommendationEntity>>
+    // Daily Five & Daily Pack
+    @Query("SELECT * FROM daily_recommendations WHERE dateKey = :dateKey AND isPack = :isPack ORDER BY position ASC")
+    fun observeDailyRecommendations(dateKey: String, isPack: Boolean = false): Flow<List<DailyRecommendationEntity>>
 
-    @Query("SELECT * FROM daily_recommendations WHERE dateKey = :dateKey ORDER BY position ASC")
-    suspend fun getDailyRecommendationsSync(dateKey: String): List<DailyRecommendationEntity>
+    @Query("SELECT * FROM daily_recommendations WHERE dateKey = :dateKey AND isPack = :isPack ORDER BY position ASC")
+    suspend fun getDailyRecommendationsSync(dateKey: String, isPack: Boolean = false): List<DailyRecommendationEntity>
 
     @Query("SELECT DISTINCT songId FROM daily_recommendations WHERE dateKey >= :sinceDateKey")
     suspend fun getRecentDailyRecommendedSongIds(sinceDateKey: String): List<Long>
@@ -133,8 +133,8 @@ interface PlayEventDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDailyRecommendations(items: List<DailyRecommendationEntity>)
 
-    @Query("DELETE FROM daily_recommendations WHERE dateKey = :dateKey")
-    suspend fun deleteDailyRecommendationsForDate(dateKey: String)
+    @Query("DELETE FROM daily_recommendations WHERE dateKey = :dateKey AND isPack = :isPack")
+    suspend fun deleteDailyRecommendationsForDate(dateKey: String, isPack: Boolean = false)
 
     // Monthly stats cache
     @Query("SELECT * FROM monthly_stats_cache WHERE monthKey = :monthKey LIMIT 1")

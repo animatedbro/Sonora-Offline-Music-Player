@@ -81,6 +81,9 @@ class SonoraMainViewModel @Inject constructor(
     val dailyFive: StateFlow<List<DailyFiveItem>> = dailyRepo.observeTodayDailyFive()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val dailyPack: StateFlow<List<DailyFiveItem>> = dailyRepo.observeTodayDailyPack()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val playlists: StateFlow<List<PlaylistEntity>> = playlistRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

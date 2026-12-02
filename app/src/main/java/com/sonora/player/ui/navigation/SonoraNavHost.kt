@@ -94,13 +94,13 @@ fun SonoraAppScaffold(
     val currentRoute = navBackStack?.destination?.route
     val playbackState by viewModel.playbackState.collectAsState()
     val prefs by viewModel.preferences.collectAsState()
-    val dailyFive by viewModel.dailyFive.collectAsState()
+    val dailyPack by viewModel.dailyPack.collectAsState()
     val todayKey = LocalDate.now().toString()
 
-    androidx.compose.runtime.LaunchedEffect(prefs.dailyPackEnabled, prefs.lastOpenedPackDate, dailyFive.size) {
+    androidx.compose.runtime.LaunchedEffect(prefs.dailyPackEnabled, prefs.lastOpenedPackDate, dailyPack.size) {
         if (initialWrappedYear == null &&
             prefs.dailyPackEnabled &&
-            dailyFive.isNotEmpty() &&
+            dailyPack.isNotEmpty() &&
             prefs.lastOpenedPackDate != todayKey &&
             currentRoute == SonoraRoute.Home.route
         ) {

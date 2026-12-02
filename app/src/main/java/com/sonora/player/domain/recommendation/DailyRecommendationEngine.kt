@@ -50,14 +50,15 @@ class DailyRecommendationEngine {
         recentDailySongIds: Set<Long>,
         date: LocalDate,
         currentHour: Int,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        seedOffset: Long = 0L
     ): List<DailyPick> {
         if (allSongs.isEmpty()) return emptyList()
 
         val eligibleSongs = allSongs.filter { it.id !in recentDailySongIds }
             .ifEmpty { allSongs }
 
-        val rng = Random(date.toEpochDay())
+        val rng = Random(date.toEpochDay() + seedOffset)
 
         // Cold start: fewer than 50 play events
         if (playEvents.size < RecommendationConfig.COLD_START_EVENT_THRESHOLD) {
