@@ -1,0 +1,348 @@
+package com.sonora.player.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sonora.player.data.local.entity.AlbumEntity
+import com.sonora.player.data.local.entity.ArtistEntity
+import com.sonora.player.data.local.entity.GenreEntity
+import com.sonora.player.data.local.entity.PlaybackSource
+import com.sonora.player.data.local.entity.PlaylistEntity
+import com.sonora.player.data.local.entity.SongEntity
+import com.sonora.player.data.preferences.UserPreferences
+import com.sonora.player.data.preferences.UserPreferencesRepository
+import com.sonora.player.data.repository.BackupRepository
+import com.sonora.player.data.repository.DailyFiveItem
+import com.sonora.player.data.repository.DailyRecommendationRepository
+import com.sonora.player.data.repository.MusicRepository
+import com.sonora.player.data.repository.PlaylistRepository
+import com.sonora.player.data.repository.SmartPlaylistType
+import com.sonora.player.data.repository.StatsRepository
+import com.sonora.player.domain.stats.MonthlyInsights
+import com.sonora.player.domain.stats.WrappedReport
+import com.sonora.player.playback.PlaybackController
+import com.sonora.player.playback.PlaybackUiState
+import com.sonora.player.ui.theme.ThemeMode
+import com.sonora.player.ui.util.SearchMatcher
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import android.net.Uri
+import java.time.LocalDate
+import java.time.YearMonth
+import javax.inject.Inject
+import kotlin.random.Random
+
+@HiltViewModel
+class SonoraMainViewModel @Inject constructor(
+    val playbackController: PlaybackController,
+    private val musicRepository: MusicRepository,
+    private val playlistRepository: PlaylistRepository,
+    private val dailyRepo: DailyRecommendationRepository,
+    private val statsRepository: StatsRepository,
+    private val backupRepository: BackupRepository,
+    private val prefsRepo: UserPreferencesRepository
+) : ViewModel() {
+
+    val playbackState: StateFlow<PlaybackUiState> = playbackController.state
+
+    val preferences: StateFlow<UserPreferences> = prefsRepo.preferences
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
+
+    val allSongs: StateFlow<List<SongEntity>> = musicRepository.observeVisibleSongs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentlyAdded: StateFlow<List<SongEntity>> = musicRepository.observeRecentlyAdded(12)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentlyPlayed: StateFlow<List<SongEntity>> = musicRepository.observeRecentlyPlayed(12)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val likedSongIds: StateFlow<Set<Long>> = musicRepository.observeLikedSongIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    val likedSongs: StateFlow<List<SongEntity>> = musicRepository.observeLikedSongs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val playCounts: StateFlow<Map<Long, Int>> = musicRepository.observePlayCounts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val dailyFive: StateFlow<List<DailyFiveItem>> = dailyRepo.observeTodayDailyFive()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val playlists: StateFlow<List<PlaylistEntity>> = playlistRepository.observePlaylists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val artists: StateFlow<List<ArtistEntity>> = musicRepository.observeArtists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val albums: StateFlow<List<AlbumEntity>> = musicRepository.observeAlbums()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val genres: StateFlow<List<GenreEntity>> = musicRepository.observeGenres()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val hiddenSongs: StateFlow<List<SongEntity>> = musicRepository.observeHiddenSongs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentSearches: StateFlow<List<String>> = musicRepository.observeRecentSearches()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val archivedWrappedYears: StateFlow<List<Int>> = statsRepository.observeArchivedWrappedYears()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    private val _reelsQueue = MutableStateFlow<List<SongEntity>>(emptyList())
+    val reelsQueue: StateFlow<List<SongEntity>> = _reelsQueue.asStateFlow()
+
+    private val _currentMonthInsights = MutableStateFlow<MonthlyInsights?>(null)
+    val currentMonthInsights: StateFlow<MonthlyInsights?> = _currentMonthInsights.asStateFlow()
+
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
+    fun clearStatusMessage() {
+        _statusMessage.value = null
+    }
+
+    fun onPermissionGrantedAndScan(forceFull: Boolean = false) {
+        viewModelScope.launch {
+            _isScanning.value = true
+            runCatching {
+                musicRepository.scanLibrary(forceFullRescan = forceFull)
+                dailyRepo.ensureTodayGenerated(forceRegenerate = false)
+                refreshMonthlyInsights(YearMonth.now())
+            }
+            _isScanning.value = false
+            if (_reelsQueue.value.isEmpty()) {
+                reshuffleReels(seed = System.nanoTime())
+            }
+        }
+    }
+
+    fun refreshMonthlyInsights(month: YearMonth) {
+        viewModelScope.launch {
+            _currentMonthInsights.value = statsRepository.getMonthlyInsights(month)
+        }
+    }
+
+    suspend fun loadMonthlyInsights(month: YearMonth): MonthlyInsights =
+        statsRepository.getMonthlyInsights(month)
+
+    suspend fun loadWrappedReport(year: Int): WrappedReport =
+        statsRepository.getOrGenerateWrapped(year)
+
+    fun isWrappedUnlocked(): Boolean {
+        val now = LocalDate.now()
+        return statsRepository.isWrappedUnlockedForYear(now.year, now)
+    }
+
+    /**
+     * Smart shuffle for Reels:
+     * - Fresh random seed every cold start or re-entry after backgrounding
+     * - Weighted so liked songs appear slightly more often
+     * - Never places the same artist twice in a row (unless library has only 1 artist)
+     * - Appends a fresh reshuffled cycle when approaching the end (endless feed)
+     */
+    fun reshuffleReels(seed: Long = System.nanoTime(), append: Boolean = false) {
+        viewModelScope.launch {
+            val songs = musicRepository.getVisibleSongsSync()
+            if (songs.isEmpty()) {
+                _reelsQueue.value = emptyList()
+                return@launch
+            }
+            val liked = likedSongIds.value
+            val rng = Random(seed)
+            val weighted = buildSmartShuffledList(songs, liked, rng)
+            _reelsQueue.value = if (append) _reelsQueue.value + weighted else weighted
+        }
+    }
+
+    private fun buildSmartShuffledList(
+        songs: List<SongEntity>,
+        likedIds: Set<Long>,
+        rng: Random
+    ): List<SongEntity> {
+        val pool = songs.toMutableList().apply { shuffle(rng) }
+        // Give liked songs a slight front-bias by sorting on random key boosted for likes
+        val scored = pool.map { song ->
+            val boost = if (song.id in likedIds) 0.25 else 0.0
+            song to (rng.nextDouble() + boost)
+        }.sortedByDescending { it.second }.map { it.first }.toMutableList()
+
+        val result = mutableListOf<SongEntity>()
+        while (scored.isNotEmpty()) {
+            val lastArtist = result.lastOrNull()?.artistName
+            val idx = scored.indexOfFirst { it.artistName != lastArtist }
+            val pickIdx = if (idx >= 0) idx else 0
+            result.add(scored.removeAt(pickIdx))
+        }
+        return result
+    }
+
+    fun playReelsAt(index: Int) {
+        val list = _reelsQueue.value
+        val current = list.getOrNull(index) ?: return
+        val next = list.getOrNull(index + 1)
+        val startMs = if (preferences.value.reelsStartFromHighlight && current.durationMs > 40_000L) {
+            (current.durationMs * 0.28).toLong()
+        } else 0L
+        playbackController.playSingleWithPreload(
+            current = current,
+            next = next,
+            source = PlaybackSource.REELS,
+            startPositionMs = startMs
+        )
+        if (index >= list.size - 3) {
+            reshuffleReels(seed = System.nanoTime(), append = true)
+        }
+    }
+
+    fun onAppBackgrounded() {
+        viewModelScope.launch {
+            prefsRepo.markBackgrounded(System.currentTimeMillis())
+        }
+    }
+
+    fun checkReelsReshuffleOnForeground() {
+        viewModelScope.launch {
+            val lastBg = prefsRepo.getSnapshot().lastBackgroundedAtMs
+            if (lastBg > 0 && System.currentTimeMillis() - lastBg > 60_000L) {
+                reshuffleReels(seed = System.nanoTime(), append = false)
+            }
+        }
+    }
+
+    fun toggleLike(songId: Long) {
+        viewModelScope.launch { musicRepository.toggleLike(songId) }
+    }
+
+    fun setLiked(songId: Long, liked: Boolean) {
+        viewModelScope.launch { musicRepository.setLiked(songId, liked) }
+    }
+
+    fun hideSong(songId: Long) {
+        viewModelScope.launch { musicRepository.hideSong(songId) }
+    }
+
+    fun unhideSong(songId: Long) {
+        viewModelScope.launch { musicRepository.unhideSong(songId) }
+    }
+
+    fun createPlaylistAndAdd(name: String, songId: Long? = null) {
+        viewModelScope.launch {
+            val id = playlistRepository.createPlaylist(name)
+            if (songId != null) playlistRepository.addSongToPlaylist(id, songId)
+        }
+    }
+
+    fun addSongToPlaylist(playlistId: Long, songId: Long) {
+        viewModelScope.launch { playlistRepository.addSongToPlaylist(playlistId, songId) }
+    }
+
+    fun renamePlaylist(playlistId: Long, newName: String) {
+        viewModelScope.launch { playlistRepository.renamePlaylist(playlistId, newName) }
+    }
+
+    fun deletePlaylist(playlistId: Long) {
+        viewModelScope.launch { playlistRepository.deletePlaylist(playlistId) }
+    }
+
+    fun removeSongFromPlaylist(playlistId: Long, songId: Long) {
+        viewModelScope.launch { playlistRepository.removeSongFromPlaylist(playlistId, songId) }
+    }
+
+    fun reorderPlaylist(playlistId: Long, orderedSongIds: List<Long>) {
+        viewModelScope.launch { playlistRepository.reorderPlaylist(playlistId, orderedSongIds) }
+    }
+
+    fun observePlaylistSongs(playlistId: Long): Flow<List<SongEntity>> =
+        playlistRepository.observePlaylistSongs(playlistId)
+
+    fun observeSmartPlaylist(type: SmartPlaylistType): Flow<List<SongEntity>> =
+        playlistRepository.observeSmartPlaylistSongs(type)
+
+    fun observeSongsByGenre(genre: String): Flow<List<SongEntity>> =
+        musicRepository.observeSongsByGenre(genre)
+
+    fun observeSongsByArtist(artist: String): Flow<List<SongEntity>> =
+        musicRepository.observeSongsByArtist(artist)
+
+    fun observeSongsByAlbum(albumId: Long): Flow<List<SongEntity>> =
+        musicRepository.observeSongsByAlbum(albumId)
+
+    fun saveSearchQuery(query: String) {
+        viewModelScope.launch { musicRepository.saveSearchQuery(query) }
+    }
+
+    fun clearRecentSearches() {
+        viewModelScope.launch { musicRepository.clearRecentSearches() }
+    }
+
+    fun searchAll(query: String): SearchResults {
+        if (query.isBlank()) return SearchResults()
+        val songs = allSongs.value.filter {
+            SearchMatcher.matches(query, it.title) ||
+                SearchMatcher.matches(query, it.artistName) ||
+                SearchMatcher.matches(query, it.albumName)
+        }
+        val matchedArtists = artists.value.filter { SearchMatcher.matches(query, it.name) }
+        val matchedAlbums = albums.value.filter {
+            SearchMatcher.matches(query, it.title) || SearchMatcher.matches(query, it.artistName)
+        }
+        val matchedGenres = genres.value.filter { SearchMatcher.matches(query, it.name) }
+        val matchedPlaylists = playlists.value.filter { SearchMatcher.matches(query, it.name) }
+        return SearchResults(songs, matchedArtists, matchedAlbums, matchedGenres, matchedPlaylists)
+    }
+
+    // Settings mutations
+    fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { prefsRepo.setThemeMode(mode) } }
+    fun setMinDurationSec(sec: Int) { viewModelScope.launch { prefsRepo.setMinDurationSec(sec) } }
+    fun setReelsStartFromHighlight(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsStartFromHighlight(enabled) } }
+    fun setCrossfadeSec(sec: Int) { viewModelScope.launch { prefsRepo.setCrossfadeSec(sec) } }
+    fun setReplayGain(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setReplayGainEnabled(enabled)
+            playbackController.setReplayGain(enabled)
+        }
+    }
+    fun mergeGenres(oldGenre: String, newGenre: String) {
+        viewModelScope.launch {
+            musicRepository.mergeOrRenameGenre(oldGenre, newGenre)
+            _statusMessage.value = "Merged \"$oldGenre\" into \"$newGenre\""
+        }
+    }
+    fun clearListeningHistory() {
+        viewModelScope.launch {
+            musicRepository.clearListeningHistory()
+            _statusMessage.value = "Listening history cleared"
+        }
+    }
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch {
+            val res = backupRepository.exportToUri(uri)
+            _statusMessage.value = if (res.isSuccess) "Backup exported locally" else "Backup export failed"
+        }
+    }
+    fun importBackup(uri: Uri) {
+        viewModelScope.launch {
+            val res = backupRepository.importFromUri(uri)
+            _statusMessage.value = if (res.isSuccess) "Backup restored" else "Backup import failed"
+        }
+    }
+}
+
+data class SearchResults(
+    val songs: List<SongEntity> = emptyList(),
+    val artists: List<ArtistEntity> = emptyList(),
+    val albums: List<AlbumEntity> = emptyList(),
+    val genres: List<GenreEntity> = emptyList(),
+    val playlists: List<PlaylistEntity> = emptyList()
+)

@@ -1,0 +1,407 @@
+package com.sonora.player.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.sonora.player.R
+import com.sonora.player.data.local.entity.PlaybackSource
+import com.sonora.player.data.repository.SmartPlaylistType
+import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.components.ArtworkImage
+import com.sonora.player.ui.components.EmptyStateView
+import com.sonora.player.ui.components.SongRowItem
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryScreen(
+    viewModel: SonoraMainViewModel,
+    onOpenSearch: () -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
+    onOpenSmartPlaylist: (SmartPlaylistType) -> Unit
+) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Playlists", "Liked", "Albums", "Artists")
+
+    val playlists by viewModel.playlists.collectAsState()
+    val likedSongs by viewModel.likedSongs.collectAsState()
+    val likedIds by viewModel.likedSongIds.collectAsState()
+    val albums by viewModel.albums.collectAsState()
+    val artists by viewModel.artists.collectAsState()
+    val playbackState by viewModel.playbackState.collectAsState()
+
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.nav_library), style = MaterialTheme.typography.headlineLarge) },
+            actions = {
+                if (selectedTab == 0) {
+                    IconButton(onClick = { showCreatePlaylist = true }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Create playlist")
+                    }
+                }
+                IconButton(onClick = onOpenSearch) {
+                    Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.cd_search))
+                }
+            }
+        )
+
+        SecondaryTabRow(selectedTabIndex = selectedTab) {
+            tabs.forEachIndexed { idx, label ->
+                Tab(
+                    selected = selectedTab == idx,
+                    onClick = { selectedTab = idx },
+                    text = { Text(label) }
+                )
+            }
+        }
+
+        when (selectedTab) {
+            0 -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 120.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Text("Smart Mixes", style = MaterialTheme.typography.headlineMedium)
+                    }
+                    items(SmartPlaylistType.entries) { smart ->
+                        Surface(
+                            onClick = { onOpenSmartPlaylist(smart) },
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(14.dp))
+                                Column {
+                                    Text(smart.title, style = MaterialTheme.typography.titleMedium)
+                                    Text(smart.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Your Playlists", style = MaterialTheme.typography.headlineMedium)
+                    }
+
+                    if (playlists.isEmpty()) {
+                        item {
+                            EmptyStateView(
+                                title = "No playlists yet",
+                                subtitle = "Tap + above to curate your first offline playlist."
+                            )
+                        }
+                    } else {
+                        items(playlists, key = { it.id }) { pl ->
+                            Surface(
+                                onClick = { onOpenPlaylist(pl.id) },
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(pl.name, style = MaterialTheme.typography.titleMedium)
+                                    IconButton(onClick = { viewModel.deletePlaylist(pl.id) }) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete playlist")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            1 -> {
+                if (likedSongs.isEmpty()) {
+                    EmptyStateView(
+                        title = "No liked songs yet",
+                        subtitle = "Tap the heart on any track to keep it close.",
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+                        itemsIndexed(likedSongs, key = { _, s -> s.id }) { idx, song ->
+                            SongRowItem(
+                                song = song,
+                                isPlayingCurrent = playbackState.currentSong?.id == song.id,
+                                isLiked = true,
+                                onClick = { viewModel.playbackController.playSongs(likedSongs, idx, PlaybackSource.PLAYLIST) },
+                                onToggleLike = { viewModel.toggleLike(song.id) },
+                                onPlayNext = { viewModel.playbackController.playNextInQueue(song) },
+                                onAddToQueue = { viewModel.playbackController.addToQueue(song) },
+                                onAddToPlaylist = {},
+                                onHideSong = { viewModel.hideSong(song.id) }
+                            )
+                        }
+                    }
+                }
+            }
+            2 -> {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(150.dp),
+                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 120.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(albums, key = { it.id }) { album ->
+                        val albumSongs by viewModel.observeSongsByAlbum(album.id).collectAsState(initial = emptyList())
+                        Surface(
+                            onClick = {
+                                if (albumSongs.isNotEmpty()) {
+                                    viewModel.playbackController.playSongs(albumSongs, 0, PlaybackSource.QUEUE)
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                ArtworkImage(
+                                    artUri = album.artUri,
+                                    contentDescription = album.title,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f),
+                                    cornerRadius = 12.dp
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(album.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${album.artistName} · ${album.songCount}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            3 -> {
+                LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+                    items(artists, key = { it.name }) { artist ->
+                        val artistSongs by viewModel.observeSongsByArtist(artist.name).collectAsState(initial = emptyList())
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (artistSongs.isNotEmpty()) {
+                                        viewModel.playbackController.playSongs(artistSongs, 0, PlaybackSource.QUEUE)
+                                    }
+                                }
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(artist.name, style = MaterialTheme.typography.titleMedium)
+                                Text("${artist.songCount} songs · ${artist.albumCount} albums", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = "Play artist")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreatePlaylist) {
+        AlertDialog(
+            onDismissRequest = { showCreatePlaylist = false },
+            title = { Text("Create Playlist") },
+            text = {
+                OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Playlist name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newPlaylistName.isNotBlank()) {
+                        viewModel.createPlaylistAndAdd(newPlaylistName)
+                        newPlaylistName = ""
+                    }
+                    showCreatePlaylist = false
+                }) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlaylistDetailScreen(
+    viewModel: SonoraMainViewModel,
+    playlistId: Long?,
+    smartType: SmartPlaylistType?,
+    onBack: () -> Unit
+) {
+    val playlists by viewModel.playlists.collectAsState()
+    val likedIds by viewModel.likedSongIds.collectAsState()
+    val playbackState by viewModel.playbackState.collectAsState()
+
+    val songs by if (playlistId != null) {
+        viewModel.observePlaylistSongs(playlistId).collectAsState(initial = emptyList())
+    } else {
+        viewModel.observeSmartPlaylist(smartType ?: SmartPlaylistType.MOST_PLAYED).collectAsState(initial = emptyList())
+    }
+
+    val title = if (playlistId != null) {
+        playlists.firstOrNull { it.id == playlistId }?.name ?: "Playlist"
+    } else {
+        smartType?.title ?: "Smart Mix"
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(title) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                }
+            }
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = {
+                    if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs, 0, PlaybackSource.PLAYLIST)
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Play")
+            }
+            FilledTonalButton(
+                onClick = {
+                    if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs.shuffled(), 0, PlaybackSource.PLAYLIST)
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.Shuffle, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Shuffle")
+            }
+        }
+
+        if (songs.isEmpty()) {
+            EmptyStateView(
+                title = "Empty playlist",
+                subtitle = "Add songs from the Songs tab or Reels.",
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+                itemsIndexed(songs, key = { _, s -> s.id }) { idx, song ->
+                    SongRowItem(
+                        song = song,
+                        isPlayingCurrent = playbackState.currentSong?.id == song.id,
+                        isLiked = song.id in likedIds,
+                        onClick = { viewModel.playbackController.playSongs(songs, idx, PlaybackSource.PLAYLIST) },
+                        onToggleLike = { viewModel.toggleLike(song.id) },
+                        onPlayNext = { viewModel.playbackController.playNextInQueue(song) },
+                        onAddToQueue = { viewModel.playbackController.addToQueue(song) },
+                        onAddToPlaylist = {},
+                        onHideSong = {
+                            if (playlistId != null) viewModel.removeSongFromPlaylist(playlistId, song.id)
+                            else viewModel.hideSong(song.id)
+                        },
+                        trailingExtra = if (playlistId != null) {
+                            {
+                                Row {
+                                    if (idx > 0) {
+                                        IconButton(onClick = {
+                                            val reordered = songs.map { it.id }.toMutableList()
+                                            val item = reordered.removeAt(idx)
+                                            reordered.add(idx - 1, item)
+                                            viewModel.reorderPlaylist(playlistId, reordered)
+                                        }) {
+                                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    if (idx < songs.lastIndex) {
+                                        IconButton(onClick = {
+                                            val reordered = songs.map { it.id }.toMutableList()
+                                            val item = reordered.removeAt(idx)
+                                            reordered.add(idx + 1, item)
+                                            viewModel.reorderPlaylist(playlistId, reordered)
+                                        }) {
+                                            Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        } else null
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,80 @@
+package com.sonora.player
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.navigation.SonoraAppScaffold
+import com.sonora.player.ui.screens.OnboardingScreen
+import com.sonora.player.ui.theme.SonoraTheme
+import dagger.hilt.android.AndroidEntryPoint
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: SonoraMainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val initialWrappedYear = intent?.getIntExtra("open_wrapped_year", -1)?.takeIf { it > 0 }
+
+        setContent {
+            val prefs by viewModel.preferences.collectAsState()
+            var hasPermission by remember { mutableStateOf(checkAudioPermission()) }
+
+            LaunchedEffect(hasPermission) {
+                if (hasPermission) {
+                    viewModel.onPermissionGrantedAndScan(forceFull = false)
+                }
+            }
+
+            SonoraTheme(themeMode = prefs.themeMode) {
+                if (!hasPermission) {
+                    OnboardingScreen(
+                        onPermissionGranted = {
+                            hasPermission = true
+                        }
+                    )
+                } else {
+                    SonoraAppScaffold(
+                        viewModel = viewModel,
+                        initialWrappedYear = initialWrappedYear
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.checkReelsReshuffleOnForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.onAppBackgrounded()
+    }
+
+    private fun checkAudioPermission(): Boolean {
+        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
+    }
+}

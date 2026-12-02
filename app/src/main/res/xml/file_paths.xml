@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="shared_images" path="shared/" />
+    <cache-path name="artwork_cache" path="artwork/" />
+    <files-path name="backups" path="backups/" />
+</paths>
