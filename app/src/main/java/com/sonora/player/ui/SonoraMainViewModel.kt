@@ -9,6 +9,9 @@ import com.sonora.player.data.local.entity.PlaybackSource
 import com.sonora.player.data.local.entity.PlaylistEntity
 import com.sonora.player.data.local.entity.SongEntity
 import com.sonora.player.data.preferences.UserPreferences
+import com.sonora.player.data.preferences.ArtworkCornerStyle
+import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.ProgressBarStyle
 import com.sonora.player.data.preferences.UserPreferencesRepository
 import com.sonora.player.data.repository.BackupRepository
 import com.sonora.player.data.repository.DailyFiveItem
@@ -120,6 +123,7 @@ class SonoraMainViewModel @Inject constructor(
             _isScanning.value = true
             runCatching {
                 musicRepository.scanLibrary(forceFullRescan = forceFull)
+                backupRepository.tryAutoRestoreIfDatabaseEmpty()
                 dailyRepo.ensureTodayGenerated(forceRegenerate = false)
                 refreshMonthlyInsights(YearMonth.now())
             }
@@ -211,6 +215,7 @@ class SonoraMainViewModel @Inject constructor(
     fun onAppBackgrounded() {
         viewModelScope.launch {
             prefsRepo.markBackgrounded(System.currentTimeMillis())
+            backupRepository.autoMirrorToPublicDocuments()
         }
     }
 
@@ -357,6 +362,11 @@ class SonoraMainViewModel @Inject constructor(
 
     // Settings mutations
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { prefsRepo.setThemeMode(mode) } }
+    fun setProgressBarStyle(style: ProgressBarStyle) { viewModelScope.launch { prefsRepo.setProgressBarStyle(style) } }
+    fun setArtworkCornerStyle(style: ArtworkCornerStyle) { viewModelScope.launch { prefsRepo.setArtworkCornerStyle(style) } }
+    fun setArtworkMotionStyle(style: ArtworkMotionStyle) { viewModelScope.launch { prefsRepo.setArtworkMotionStyle(style) } }
+    fun setHapticsEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setHapticsEnabled(enabled) } }
+    fun setCompactSongRows(enabled: Boolean) { viewModelScope.launch { prefsRepo.setCompactSongRows(enabled) } }
     fun setMinDurationSec(sec: Int) { viewModelScope.launch { prefsRepo.setMinDurationSec(sec) } }
     fun setReelsStartFromHighlight(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsStartFromHighlight(enabled) } }
     fun setCrossfadeSec(sec: Int) { viewModelScope.launch { prefsRepo.setCrossfadeSec(sec) } }

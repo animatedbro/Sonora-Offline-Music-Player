@@ -2,9 +2,17 @@ package com.sonora.player.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +34,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.NightlightRound
@@ -66,10 +74,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -80,10 +90,13 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.sonora.player.R
+import com.sonora.player.data.preferences.ArtworkCornerStyle
+import com.sonora.player.data.preferences.ArtworkMotionStyle
 import com.sonora.player.domain.lyrics.LrcLine
 import com.sonora.player.domain.lyrics.LrcParser
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.ArtworkImage
+import com.sonora.player.ui.components.SonoraProgressBar
 import com.sonora.player.ui.util.ShareHelper
 import com.sonora.player.ui.util.rememberArtworkPalette
 
@@ -94,6 +107,7 @@ fun NowPlayingScreen(
     onDismiss: () -> Unit
 ) {
     val state by viewModel.playbackState.collectAsState()
+    val prefs by viewModel.preferences.collectAsState()
     val likedIds by viewModel.likedSongIds.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val song = state.currentSong
@@ -104,6 +118,7 @@ fun NowPlayingScreen(
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
     var showLyricsSourceDialog by remember { mutableStateOf(false) }
+    var lyricsEnabled by remember { mutableStateOf(false) }
     var showImmersiveLyrics by remember { mutableStateOf(false) }
 
     val lyricsEntity by remember(song?.id) {
@@ -122,11 +137,31 @@ fun NowPlayingScreen(
     ) { uri ->
         if (uri != null && song != null) {
             viewModel.importLrc(song.id, uri)
+            lyricsEnabled = true
         }
     }
 
     val palette = rememberArtworkPalette(song?.albumArtUri)
-    val artScale by animateFloatAsState(if (state.isPlaying) 1.0f else 0.92f, label = "artScale")
+    val artScale by animateFloatAsState(
+        targetValue = if (prefs.artworkMotionStyle == ArtworkMotionStyle.BREATHING && !state.isPlaying) 0.92f else 1.0f,
+        label = "artScale"
+    )
+    val spinTransition = rememberInfiniteTransition(label = "artSpin")
+    val spinAngle by spinTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 18000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "spinAngle"
+    )
+    val effectiveRotation = if (prefs.artworkMotionStyle == ArtworkMotionStyle.SLOW_SPIN && state.isPlaying) spinAngle else 0f
+    val artCorner = when (prefs.artworkCornerStyle) {
+        ArtworkCornerStyle.SHARP -> 8.dp
+        ArtworkCornerStyle.SOFT -> 28.dp
+        ArtworkCornerStyle.VINYL_CIRCLE -> 200.dp
+    }
 
     Box(
         modifier = Modifier
@@ -150,17 +185,15 @@ fun NowPlayingScreen(
         }
 
         if (showImmersiveLyrics) {
+            // Full-Screen Immersive Lyrics Mode: controls hidden + blurred song artwork background ONLY here
             ImmersiveFullScreenLyrics(
                 songTitle = song.title,
                 artistName = song.artistName,
                 artUri = song.albumArtUri,
                 lines = parsedLyrics,
                 activeIndex = activeLyricIndex,
-                isPlaying = state.isPlaying,
                 onSeekToLine = { viewModel.playbackController.seekTo(it.timeMs) },
-                onTogglePlayPause = { viewModel.playbackController.togglePlayPause() },
-                onChangeLyricsSource = { showLyricsSourceDialog = true },
-                onClose = { showImmersiveLyrics = false }
+                onExitImmersive = { showImmersiveLyrics = false }
             )
         } else {
             Column(
@@ -183,19 +216,37 @@ fun NowPlayingScreen(
                     }
                 }
 
-                Spacer(Modifier.weight(0.6f))
+                Spacer(Modifier.weight(0.4f))
 
-                ArtworkImage(
-                    artUri = song.albumArtUri,
-                    contentDescription = song.title,
-                    cornerRadius = 28.dp,
+                // When lyrics are enabled, replace the song artwork in-place with the synced lyrics view!
+                AnimatedContent(
+                    targetState = lyricsEnabled && parsedLyrics.isNotEmpty(),
                     modifier = Modifier
-                        .fillMaxWidth(0.80f)
-                        .aspectRatio(1f)
-                        .scale(artScale)
-                )
+                        .fillMaxWidth(0.86f)
+                        .aspectRatio(1f),
+                    label = "artOrLyrics"
+                ) { showLyricsInPlace ->
+                    if (showLyricsInPlace) {
+                        InPlaceLyricsBox(
+                            lines = parsedLyrics,
+                            activeIndex = activeLyricIndex,
+                            onTapToFullscreen = { showImmersiveLyrics = true },
+                            onChangeSource = { showLyricsSourceDialog = true }
+                        )
+                    } else {
+                        ArtworkImage(
+                            artUri = song.albumArtUri,
+                            contentDescription = song.title,
+                            cornerRadius = artCorner,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scale(artScale)
+                                .rotate(effectiveRotation)
+                        )
+                    }
+                }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(22.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -218,7 +269,7 @@ fun NowPlayingScreen(
                         )
                     }
                     IconButton(onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         viewModel.toggleLike(song.id)
                     }) {
                         val liked = song.id in likedIds
@@ -230,50 +281,22 @@ fun NowPlayingScreen(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-
-                // Compact Lyrics Preview Card (Tap to open Immersive Lyrics if loaded, or prompt source if not)
-                Surface(
-                    onClick = {
-                        if (parsedLyrics.isNotEmpty()) showImmersiveLyrics = true
-                        else showLyricsSourceDialog = true
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Lyrics, contentDescription = "Lyrics", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = if (parsedLyrics.isNotEmpty()) {
-                                parsedLyrics.getOrNull(activeLyricIndex.coerceAtLeast(0))?.text ?: "Tap for immersive lyrics"
-                            } else {
-                                "Tap to load .lrc lyrics"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
                 statusMessage?.let { msg ->
                     Spacer(Modifier.height(6.dp))
                     Text(msg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
 
-                val duration = state.durationMs.coerceAtLeast(1L).toFloat()
-                Slider(
-                    value = state.positionMs.toFloat().coerceIn(0f, duration),
-                    onValueChange = { viewModel.playbackController.seekTo(it.toLong()) },
-                    valueRange = 0f..duration
+                val duration = state.durationMs.coerceAtLeast(1L)
+                val progressFraction = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                SonoraProgressBar(
+                    progress = progressFraction,
+                    style = prefs.progressBarStyle,
+                    isPlaying = state.isPlaying,
+                    onSeekFraction = { frac ->
+                        viewModel.playbackController.seekTo((frac * duration).toLong())
+                    }
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -283,7 +306,7 @@ fun NowPlayingScreen(
                     Text(ShareHelper.formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -302,7 +325,7 @@ fun NowPlayingScreen(
                     }
                     FilledIconButton(
                         onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             viewModel.playbackController.togglePlayPause()
                         },
                         shape = CircleShape,
@@ -348,13 +371,16 @@ fun NowPlayingScreen(
                         Icon(Icons.Rounded.Equalizer, contentDescription = "Equalizer")
                     }
                     IconButton(onClick = {
-                        if (parsedLyrics.isNotEmpty()) showImmersiveLyrics = true
-                        else showLyricsSourceDialog = true
+                        if (parsedLyrics.isEmpty()) {
+                            showLyricsSourceDialog = true
+                        } else {
+                            lyricsEnabled = !lyricsEnabled
+                        }
                     }) {
                         Icon(
                             Icons.Rounded.Lyrics,
                             contentDescription = "Lyrics",
-                            tint = if (parsedLyrics.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (lyricsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -378,7 +404,10 @@ fun NowPlayingScreen(
                     Surface(
                         onClick = {
                             showLyricsSourceDialog = false
-                            song?.let { viewModel.loadLocalLrc(it) }
+                            song?.let {
+                                viewModel.loadLocalLrc(it)
+                                lyricsEnabled = true
+                            }
                         },
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -542,17 +571,69 @@ fun NowPlayingScreen(
 }
 
 @Composable
+private fun InPlaceLyricsBox(
+    lines: List<LrcLine>,
+    activeIndex: Int,
+    onTapToFullscreen: () -> Unit,
+    onChangeSource: () -> Unit
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(activeIndex) {
+        if (activeIndex >= 0 && activeIndex < lines.size) {
+            listState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(onClick = onTapToFullscreen)
+    ) {
+        Box(modifier = Modifier.fillMaxSize().padding(18.dp)) {
+            LazyColumn(
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 24.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                itemsIndexed(lines) { idx, line ->
+                    val isActive = idx == activeIndex
+                    Text(
+                        text = line.text,
+                        style = if (isActive) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = onChangeSource) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = "Change .lrc", modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onTapToFullscreen) {
+                    Icon(Icons.Rounded.Fullscreen, contentDescription = "Immersive lyrics", modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ImmersiveFullScreenLyrics(
     songTitle: String,
     artistName: String,
     artUri: String?,
     lines: List<LrcLine>,
     activeIndex: Int,
-    isPlaying: Boolean,
     onSeekToLine: (LrcLine) -> Unit,
-    onTogglePlayPause: () -> Unit,
-    onChangeLyricsSource: () -> Unit,
-    onClose: () -> Unit
+    onExitImmersive: () -> Unit
 ) {
     val listState = rememberLazyListState()
 
@@ -562,8 +643,14 @@ private fun ImmersiveFullScreenLyrics(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Blurred background artwork ONLY during full-screen lyrics view
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { onExitImmersive() })
+            }
+    ) {
+        // Blurred background artwork ONLY during full-screen lyrics mode
         if (!artUri.isNullOrBlank()) {
             AsyncImage(
                 model = artUri,
@@ -571,43 +658,30 @@ private fun ImmersiveFullScreenLyrics(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(54.dp)
+                    .blur(56.dp)
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.62f))
+                .background(Color.Black.copy(alpha = 0.65f))
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 18.dp)
+                .padding(horizontal = 28.dp, vertical = 28.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(songTitle, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artistName, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
-                }
-                IconButton(onClick = onChangeLyricsSource) {
-                    Icon(Icons.Rounded.FolderOpen, contentDescription = "Change .lrc", tint = Color.White)
-                }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close lyrics", tint = Color.White)
-                }
-            }
+            Text(songTitle, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$artistName · Tap anywhere to exit", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.65f), maxLines = 1)
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
 
+            // Playback controls are completely hidden in immersive full-screen lyrics mode
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(vertical = 48.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = PaddingValues(vertical = 56.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 itemsIndexed(lines) { idx, line ->
@@ -616,31 +690,11 @@ private fun ImmersiveFullScreenLyrics(
                         text = line.text,
                         style = if (isActive) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineMedium,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isActive) Color.White else Color.White.copy(alpha = 0.42f),
+                        color = if (isActive) Color.White else Color.White.copy(alpha = 0.38f),
                         textAlign = TextAlign.Start,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSeekToLine(line) }
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                FilledIconButton(
-                    onClick = onTogglePlayPause,
-                    shape = CircleShape,
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = stringResource(R.string.cd_play_pause),
-                        tint = Color.Black
                     )
                 }
             }

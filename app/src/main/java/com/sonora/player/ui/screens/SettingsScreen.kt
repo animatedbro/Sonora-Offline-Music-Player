@@ -12,7 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.FilterChip
+import com.sonora.player.data.preferences.ArtworkCornerStyle
+import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.ProgressBarStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -41,7 +47,7 @@ import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.theme.ThemeMode
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: SonoraMainViewModel,
@@ -102,6 +108,55 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                Text("Customization", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(8.dp))
+                Text("Progress bar style", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProgressBarStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = prefs.progressBarStyle == style,
+                            onClick = { viewModel.setProgressBarStyle(style) },
+                            label = { Text(style.label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Album art corners", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArtworkCornerStyle.entries.forEach { corner ->
+                        FilterChip(
+                            selected = prefs.artworkCornerStyle == corner,
+                            onClick = { viewModel.setArtworkCornerStyle(corner) },
+                            label = { Text(corner.label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Album art motion", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArtworkMotionStyle.entries.forEach { motion ->
+                        FilterChip(
+                            selected = prefs.artworkMotionStyle == motion,
+                            onClick = { viewModel.setArtworkMotionStyle(motion) },
+                            label = { Text(motion.label) }
+                        )
+                    }
+                }
+                SettingToggleRow(
+                    title = "Haptic feedback",
+                    subtitle = "Subtle vibration on play, pause, and likes",
+                    checked = prefs.hapticsEnabled,
+                    onCheckedChange = { viewModel.setHapticsEnabled(it) }
+                )
+                SettingToggleRow(
+                    title = "Compact song rows",
+                    subtitle = "Show more tracks on screen at once",
+                    checked = prefs.compactSongRows,
+                    onCheckedChange = { viewModel.setCompactSongRows(it) }
+                )
             }
 
             item {

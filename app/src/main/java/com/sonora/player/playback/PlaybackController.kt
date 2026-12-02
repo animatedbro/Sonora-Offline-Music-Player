@@ -108,6 +108,8 @@ class PlaybackController @Inject constructor(
         if (controller.mediaItemCount > 0) return
         scope.launch {
             val snap = prefs.getSnapshot()
+            controller.shuffleModeEnabled = snap.shuffleEnabled
+            controller.repeatMode = snap.repeatMode
             val ids = snap.lastQueueIds.split(",").mapNotNull { it.toLongOrNull() }
             if (ids.isEmpty()) return@launch
             val map = musicRepository.getSongsByIds(ids).associateBy { it.id }
@@ -221,16 +223,20 @@ class PlaybackController @Inject constructor(
 
     fun toggleShuffle() {
         val c = mediaController ?: return
-        c.shuffleModeEnabled = !c.shuffleModeEnabled
+        val next = !c.shuffleModeEnabled
+        c.shuffleModeEnabled = next
+        scope.launch { prefs.setShuffleEnabled(next) }
     }
 
     fun cycleRepeatMode() {
         val c = mediaController ?: return
-        c.repeatMode = when (c.repeatMode) {
+        val next = when (c.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
         }
+        c.repeatMode = next
+        scope.launch { prefs.setRepeatMode(next) }
     }
 
     fun setPlaybackSpeed(speed: Float) {

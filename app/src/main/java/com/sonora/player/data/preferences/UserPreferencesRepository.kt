@@ -19,12 +19,40 @@ import javax.inject.Singleton
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "sonora_prefs")
 
+enum class ProgressBarStyle(val label: String) {
+    NORMAL("Normal"),
+    WAVY("Wavy"),
+    ROUNDED("Rounded"),
+    THIN("Thin"),
+    THICK("Thick"),
+    GRADIENT("Gradient")
+}
+
+enum class ArtworkCornerStyle(val label: String) {
+    SHARP("Sharp"),
+    SOFT("Soft"),
+    VINYL_CIRCLE("Vinyl")
+}
+
+enum class ArtworkMotionStyle(val label: String) {
+    BREATHING("Breathing"),
+    SLOW_SPIN("Spinning"),
+    STATIC("Static")
+}
+
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val minDurationSec: Int = 30,
     val reelsStartFromHighlight: Boolean = false,
     val crossfadeSec: Int = 0,
     val replayGainEnabled: Boolean = false,
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: Int = 0,
+    val progressBarStyle: ProgressBarStyle = ProgressBarStyle.WAVY,
+    val artworkCornerStyle: ArtworkCornerStyle = ArtworkCornerStyle.SOFT,
+    val artworkMotionStyle: ArtworkMotionStyle = ArtworkMotionStyle.BREATHING,
+    val hapticsEnabled: Boolean = true,
+    val compactSongRows: Boolean = false,
     val lastQueueIds: String = "",
     val lastQueueIndex: Int = 0,
     val lastPositionMs: Long = 0L,
@@ -41,6 +69,13 @@ class UserPreferencesRepository @Inject constructor(
         val REELS_HIGHLIGHT = booleanPreferencesKey("reels_start_highlight")
         val CROSSFADE_SEC = intPreferencesKey("crossfade_sec")
         val REPLAY_GAIN = booleanPreferencesKey("replay_gain")
+        val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
+        val REPEAT_MODE = intPreferencesKey("repeat_mode")
+        val PROGRESS_STYLE = stringPreferencesKey("progress_bar_style")
+        val ARTWORK_CORNER = stringPreferencesKey("artwork_corner_style")
+        val ARTWORK_MOTION = stringPreferencesKey("artwork_motion_style")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val COMPACT_ROWS = booleanPreferencesKey("compact_song_rows")
         val LAST_QUEUE_IDS = stringPreferencesKey("last_queue_ids")
         val LAST_QUEUE_INDEX = intPreferencesKey("last_queue_index")
         val LAST_POSITION_MS = longPreferencesKey("last_position_ms")
@@ -55,6 +90,16 @@ class UserPreferencesRepository @Inject constructor(
             reelsStartFromHighlight = prefs[Keys.REELS_HIGHLIGHT] ?: false,
             crossfadeSec = prefs[Keys.CROSSFADE_SEC] ?: 0,
             replayGainEnabled = prefs[Keys.REPLAY_GAIN] ?: false,
+            shuffleEnabled = prefs[Keys.SHUFFLE_ENABLED] ?: false,
+            repeatMode = prefs[Keys.REPEAT_MODE] ?: 0,
+            progressBarStyle = prefs[Keys.PROGRESS_STYLE]?.let { runCatching { ProgressBarStyle.valueOf(it) }.getOrNull() }
+                ?: ProgressBarStyle.WAVY,
+            artworkCornerStyle = prefs[Keys.ARTWORK_CORNER]?.let { runCatching { ArtworkCornerStyle.valueOf(it) }.getOrNull() }
+                ?: ArtworkCornerStyle.SOFT,
+            artworkMotionStyle = prefs[Keys.ARTWORK_MOTION]?.let { runCatching { ArtworkMotionStyle.valueOf(it) }.getOrNull() }
+                ?: ArtworkMotionStyle.BREATHING,
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            compactSongRows = prefs[Keys.COMPACT_ROWS] ?: false,
             lastQueueIds = prefs[Keys.LAST_QUEUE_IDS] ?: "",
             lastQueueIndex = prefs[Keys.LAST_QUEUE_INDEX] ?: 0,
             lastPositionMs = prefs[Keys.LAST_POSITION_MS] ?: 0L,
@@ -82,6 +127,34 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setReplayGainEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.REPLAY_GAIN] = enabled }
+    }
+
+    suspend fun setShuffleEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SHUFFLE_ENABLED] = enabled }
+    }
+
+    suspend fun setRepeatMode(mode: Int) {
+        context.dataStore.edit { it[Keys.REPEAT_MODE] = mode }
+    }
+
+    suspend fun setProgressBarStyle(style: ProgressBarStyle) {
+        context.dataStore.edit { it[Keys.PROGRESS_STYLE] = style.name }
+    }
+
+    suspend fun setArtworkCornerStyle(style: ArtworkCornerStyle) {
+        context.dataStore.edit { it[Keys.ARTWORK_CORNER] = style.name }
+    }
+
+    suspend fun setArtworkMotionStyle(style: ArtworkMotionStyle) {
+        context.dataStore.edit { it[Keys.ARTWORK_MOTION] = style.name }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setCompactSongRows(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.COMPACT_ROWS] = enabled }
     }
 
     suspend fun savePlaybackState(queueIds: List<Long>, index: Int, positionMs: Long) {

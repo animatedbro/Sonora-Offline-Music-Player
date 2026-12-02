@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="database" path="sonora_offline.db" />
+    <include domain="file" path="datastore/sonora_prefs.preferences_pb" />
+</full-backup-content>

@@ -62,6 +62,9 @@ private val genreGradients = listOf(
     listOf(Color(0xFF81B29A), Color(0xFFF2CC8F))
 )
 
+fun genreGradientFor(name: String): List<Color> =
+    genreGradients[abs(name.hashCode()) % genreGradients.size]
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun GenresScreen(
@@ -159,15 +162,47 @@ fun GenreDetailScreen(
         .take(5)
         .map { it.key }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val gradientColors = genreGradientFor(genreName)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        gradientColors[0].copy(alpha = 0.30f),
+                        gradientColors[1].copy(alpha = 0.14f),
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            )
+    ) {
         TopAppBar(
             title = { Text(genreName, style = MaterialTheme.typography.headlineMedium) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
                 }
-            }
+            },
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
         )
+
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .background(Brush.linearGradient(gradientColors))
+                    .padding(18.dp)
+            ) {
+                Column {
+                    Text(genreName, style = MaterialTheme.typography.displayMedium, color = Color.Black)
+                    Text("${songs.size} songs", style = MaterialTheme.typography.bodyLarge, color = Color.Black.copy(alpha = 0.75f))
+                }
+            }
+        }
 
         Row(
             modifier = Modifier

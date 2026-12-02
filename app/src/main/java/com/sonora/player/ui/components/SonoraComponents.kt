@@ -50,7 +50,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import com.sonora.player.data.preferences.ProgressBarStyle
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -476,5 +485,118 @@ fun AddToPlaylistDialog(
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         )
+    }
+}
+
+
+@Composable
+fun SonoraProgressBar(
+    progress: Float,
+    style: ProgressBarStyle,
+    isPlaying: Boolean,
+    onSeekFraction: ((Float) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+
+    val phaseTransition = rememberInfiniteTransition(label = "wavePhase")
+    val wavePhase by phaseTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wavePhaseVal"
+    )
+
+    val strokePx = when (style) {
+        ProgressBarStyle.THIN -> 4f
+        ProgressBarStyle.THICK -> 16f
+        ProgressBarStyle.ROUNDED -> 12f
+        ProgressBarStyle.WAVY -> 8f
+        ProgressBarStyle.GRADIENT -> 10f
+        ProgressBarStyle.NORMAL -> 8f
+    }
+
+    val touchModifier = if (onSeekFraction != null) {
+        modifier
+            .height(28.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    onSeekFraction((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    onSeekFraction((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                }
+            }
+    } else {
+        modifier.height(6.dp)
+    }
+
+    Canvas(modifier = touchModifier.fillMaxWidth()) {
+        val cy = size.height / 2f
+        val activeEnd = size.width * clamped
+        val cap = if (style == ProgressBarStyle.NORMAL) StrokeCap.Butt else StrokeCap.Round
+
+        // Background track
+        drawLine(
+            color = trackColor,
+            start = Offset(0f, cy),
+            end = Offset(size.width, cy),
+            strokeWidth = strokePx,
+            cap = cap
+        )
+
+        if (activeEnd <= 1f) return@Canvas
+
+        if (style == ProgressBarStyle.WAVY) {
+            val path = Path()
+            val amp = if (isPlaying) 6f else 2f
+            val freq = 0.055f
+            val step = 4f
+            path.moveTo(0f, cy + amp * sin(wavePhase))
+            var x = step
+            while (x <= activeEnd) {
+                val y = cy + amp * sin(x * freq + wavePhase)
+                path.lineTo(x, y)
+                x += step
+            }
+            drawPath(
+                path = path,
+                brush = Brush.horizontalGradient(listOf(primary, secondary)),
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+        } else if (style == ProgressBarStyle.GRADIENT) {
+            drawLine(
+                brush = Brush.horizontalGradient(listOf(primary, secondary)),
+                start = Offset(0f, cy),
+                end = Offset(activeEnd, cy),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        } else {
+            drawLine(
+                color = primary,
+                start = Offset(0f, cy),
+                end = Offset(activeEnd, cy),
+                strokeWidth = strokePx,
+                cap = cap
+            )
+        }
+
+        if (onSeekFraction != null) {
+            drawCircle(
+                color = primary,
+                radius = (strokePx * 0.9f).coerceAtLeast(10f),
+                center = Offset(activeEnd, cy)
+            )
+        }
     }
 }
