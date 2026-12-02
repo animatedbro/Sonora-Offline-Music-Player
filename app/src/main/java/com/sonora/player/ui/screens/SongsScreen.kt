@@ -62,7 +62,10 @@ import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.AddToPlaylistDialog
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.window.Dialog
 import com.sonora.player.ui.components.SongRowItem
+import com.sonora.player.ui.util.rememberArtworkPalette
 import kotlinx.coroutines.launch
 
 enum class SongSortOption(val label: String) {
@@ -93,12 +96,15 @@ fun SongsScreen(
     val playlists by viewModel.playlists.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
 
-    var sortOption by remember { mutableStateOf(SongSortOption.TITLE) }
-    var filterChip by remember { mutableStateOf(SongFilterChip.ALL) }
-    var isGridView by remember { mutableStateOf(false) }
+    val prefs by viewModel.preferences.collectAsState()
+    val sortOption = runCatching { SongSortOption.valueOf(prefs.songSortOption) }.getOrDefault(SongSortOption.TITLE)
+    val filterChip = runCatching { SongFilterChip.valueOf(prefs.songFilterChip) }.getOrDefault(SongFilterChip.ALL)
+    val isGridView = prefs.songsGridView
+
     var showSortMenu by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
     var playlistTargetSong by remember { mutableStateOf<SongEntity?>(null) }
+    var editTargetSong by remember { mutableStateOf<SongEntity?>(null) }
 
     val filteredAndSorted = remember(allSongs, likedIds, playCounts, sortOption, filterChip) {
         val filtered = when (filterChip) {
@@ -139,7 +145,7 @@ fun SongsScreen(
                         Icon(Icons.Rounded.CheckCircle, contentDescription = "Play selected")
                     }
                 }
-                IconButton(onClick = { isGridView = !isGridView }) {
+                IconButton(onClick = { viewModel.setSongsGridView(!isGridView) }) {
                     Icon(
                         imageVector = if (isGridView) Icons.Rounded.ViewList else Icons.Rounded.GridView,
                         contentDescription = "Toggle view"
@@ -153,7 +159,7 @@ fun SongsScreen(
                         SongSortOption.entries.forEach { opt ->
                             DropdownMenuItem(
                                 text = { Text(opt.label) },
-                                onClick = { sortOption = opt; showSortMenu = false }
+                                onClick = { viewModel.setSongSortOption(opt.name); showSortMenu = false }
                             )
                         }
                     }
@@ -172,7 +178,7 @@ fun SongsScreen(
             items(SongFilterChip.entries) { chip ->
                 FilterChip(
                     selected = filterChip == chip,
-                    onClick = { filterChip = chip },
+                    onClick = { viewModel.setSongFilterChip(chip.name) },
                     label = { Text(chip.label) }
                 )
             }
@@ -241,6 +247,7 @@ fun SongsScreen(
                             onAddToQueue = { viewModel.playbackController.addToQueue(song) },
                             onAddToPlaylist = { playlistTargetSong = song },
                             onHideSong = { viewModel.hideSong(song.id) },
+                            onEditSong = { editTargetSong = song },
                             modifier = Modifier
                                 .background(
                                     if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
@@ -293,6 +300,17 @@ fun SongsScreen(
         }
     }
 
+    editTargetSong?.let { target ->
+        EditSongMetadataDialog(
+            song = target,
+            onSave = { title, artist, album, genre ->
+                viewModel.updateSongMetadata(target.id, title, artist, album, genre)
+                editTargetSong = null
+            },
+            onDismiss = { editTargetSong = null }
+        )
+    }
+
     playlistTargetSong?.let { target ->
         AddToPlaylistDialog(
             playlists = playlists,
@@ -300,5 +318,100 @@ fun SongsScreen(
             onCreateNew = { name -> viewModel.createPlaylistAndAdd(name, target.id) },
             onDismiss = { playlistTargetSong = null }
         )
+    }
+}
+
+
+@Composable
+private fun EditSongMetadataDialog(
+    song: SongEntity,
+    onSave: (String, String, String, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = rememberArtworkPalette(song.albumArtUri)
+    var title by remember(song.id) { mutableStateOf(song.title) }
+    var artist by remember(song.id) { mutableStateOf(song.artistName) }
+    var album by remember(song.id) { mutableStateOf(song.albumName) }
+    var genre by remember(song.id) { mutableStateOf(song.genre) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            tonalElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                palette.primary.copy(alpha = 0.34f),
+                                palette.secondary.copy(alpha = 0.22f),
+                                MaterialTheme.colorScheme.surface
+                            )
+                        )
+                    )
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ArtworkImage(
+                        artUri = song.albumArtUri,
+                        contentDescription = song.title,
+                        modifier = Modifier.size(56.dp),
+                        cornerRadius = 12.dp
+                    )
+                    Spacer(Modifier.size(12.dp))
+                    Column {
+                        Text("Edit Track Info", style = MaterialTheme.typography.headlineMedium)
+                        Text("Saved permanently in Sonora", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                androidx.compose.material3.OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Song name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = artist,
+                    onValueChange = { artist = it },
+                    label = { Text("Artist name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = album,
+                    onValueChange = { album = it },
+                    label = { Text("Album name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = genre,
+                    onValueChange = { genre = it },
+                    label = { Text("Genre") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    androidx.compose.material3.TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    androidx.compose.material3.Button(
+                        onClick = { onSave(title, artist, album, genre) }
+                    ) {
+                        Text("Save")
+                    }
+                }
+            }
+        }
     }
 }

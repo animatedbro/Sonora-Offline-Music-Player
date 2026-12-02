@@ -353,6 +353,7 @@ fun SongRowItem(
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onHideSong: () -> Unit,
+    onEditSong: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     trailingExtra: (@Composable () -> Unit)? = null
 ) {
@@ -409,6 +410,9 @@ fun SongRowItem(
                 DropdownMenuItem(text = { Text("Play next") }, onClick = { menuExpanded = false; onPlayNext() })
                 DropdownMenuItem(text = { Text("Add to queue") }, onClick = { menuExpanded = false; onAddToQueue() })
                 DropdownMenuItem(text = { Text("Add to playlist") }, onClick = { menuExpanded = false; onAddToPlaylist() })
+                if (onEditSong != null) {
+                    DropdownMenuItem(text = { Text("Edit info") }, onClick = { menuExpanded = false; onEditSong() })
+                }
                 DropdownMenuItem(text = { Text("Hide song") }, onClick = { menuExpanded = false; onHideSong() })
             }
         }

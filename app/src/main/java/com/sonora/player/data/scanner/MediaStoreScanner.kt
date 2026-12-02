@@ -31,6 +31,7 @@ class MediaStoreScanner @Inject constructor(
         val existingById = if (forceFullRescan) emptyMap() else songDao.getAllSongsSync().associateBy { it.id }
         val customAliases = songDao.getGenreAliases()
             .associate { it.rawGenre.lowercase() to it.canonicalGenre }
+        val metadataOverrides = songDao.getAllMetadataOverridesSync().associateBy { it.songId }
 
         val mediaStoreGenres = queryMediaStoreGenreMap()
         val scannedSongs = mutableListOf<SongEntity>()
@@ -102,10 +103,19 @@ class MediaStoreScanner @Inject constructor(
                 val dateModified = cursor.getLong(dateModCol)
                 val existing = existingById[id]
 
+                val override = metadataOverrides[id]
                 // Incremental fast path: skip MMR if file has not been modified
                 if (existing != null && existing.dateModified == dateModified) {
-                    val normalizedGenre = GenreNormalizer.normalize(existing.genre, customAliases)
-                    scannedSongs.add(if (normalizedGenre != existing.genre) existing.copy(genre = normalizedGenre) else existing)
+                    val base = if (override != null) {
+                        existing.copy(
+                            title = override.title,
+                            artistName = override.artistName,
+                            albumName = override.albumName,
+                            genre = override.genre
+                        )
+                    } else existing
+                    val normalizedGenre = GenreNormalizer.normalize(base.genre, customAliases)
+                    scannedSongs.add(if (normalizedGenre != base.genre) base.copy(genre = normalizedGenre) else base)
                     continue
                 }
 
@@ -145,15 +155,19 @@ class MediaStoreScanner @Inject constructor(
 
                 val albumArtUri = resolveAlbumArtUri(albumId, contentUri, title)
 
+                val finalTitle = override?.title ?: title
+                val finalArtist = override?.artistName ?: artistName
+                val finalAlbum = override?.albumName ?: albumName
+                val finalGenre = override?.genre ?: genre
                 scannedSongs.add(
                     SongEntity(
                         id = id,
-                        title = title,
+                        title = finalTitle,
                         artistId = artistId,
-                        artistName = artistName,
+                        artistName = finalArtist,
                         albumId = albumId,
-                        albumName = albumName,
-                        genre = genre,
+                        albumName = finalAlbum,
+                        genre = finalGenre,
                         durationMs = durationMs,
                         year = year,
                         trackNumber = trackNumber,

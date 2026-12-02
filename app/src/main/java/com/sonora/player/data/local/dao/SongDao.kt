@@ -14,6 +14,7 @@ import com.sonora.player.data.local.entity.LikeEntity
 import com.sonora.player.data.local.entity.RecentSearchEntity
 import com.sonora.player.data.local.entity.SongEntity
 import com.sonora.player.data.local.entity.SongLyricsEntity
+import com.sonora.player.data.local.entity.SongMetadataOverrideEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -156,6 +157,16 @@ interface SongDao {
 
     @Query("DELETE FROM recent_searches")
     suspend fun clearRecentSearches()
+
+    // Metadata Overrides (permanent edits)
+    @Query("SELECT * FROM song_metadata_overrides")
+    suspend fun getAllMetadataOverridesSync(): List<SongMetadataOverrideEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMetadataOverride(override: SongMetadataOverrideEntity)
+
+    @Query("UPDATE songs SET title = :title, artistName = :artistName, albumName = :albumName, genre = :genre WHERE id = :songId")
+    suspend fun updateSongMetadata(songId: Long, title: String, artistName: String, albumName: String, genre: String)
 
     // Lyrics
     @Query("SELECT * FROM song_lyrics WHERE songId = :songId LIMIT 1")

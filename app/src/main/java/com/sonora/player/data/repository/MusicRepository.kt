@@ -10,6 +10,7 @@ import com.sonora.player.data.local.entity.HiddenSongEntity
 import com.sonora.player.data.local.entity.LikeEntity
 import com.sonora.player.data.local.entity.RecentSearchEntity
 import com.sonora.player.data.local.entity.SongEntity
+import com.sonora.player.data.local.entity.SongMetadataOverrideEntity
 import com.sonora.player.data.preferences.UserPreferencesRepository
 import com.sonora.player.data.scanner.MediaStoreScanner
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,6 +96,30 @@ class MusicRepository @Inject constructor(
     suspend fun hideSong(songId: Long) = songDao.hideSong(HiddenSongEntity(songId = songId))
 
     suspend fun unhideSong(songId: Long) = songDao.unhideSong(songId)
+
+    suspend fun updateSongMetadata(
+        songId: Long,
+        title: String,
+        artistName: String,
+        albumName: String,
+        genre: String
+    ) {
+        val cleanTitle = title.trim().ifBlank { "Untitled Track" }
+        val cleanArtist = artistName.trim().ifBlank { "Unknown Artist" }
+        val cleanAlbum = albumName.trim().ifBlank { "Unknown Album" }
+        val cleanGenre = genre.trim().ifBlank { "Unknown Genre" }
+        songDao.upsertMetadataOverride(
+            SongMetadataOverrideEntity(
+                songId = songId,
+                title = cleanTitle,
+                artistName = cleanArtist,
+                albumName = cleanAlbum,
+                genre = cleanGenre
+            )
+        )
+        songDao.updateSongMetadata(songId, cleanTitle, cleanArtist, cleanAlbum, cleanGenre)
+        scanner.scanLibrary(forceFullRescan = false)
+    }
 
     suspend fun mergeOrRenameGenre(oldGenre: String, newGenre: String) {
         val trimmed = newGenre.trim()

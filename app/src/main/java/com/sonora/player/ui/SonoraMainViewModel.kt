@@ -319,6 +319,34 @@ class SonoraMainViewModel @Inject constructor(
         }
     }
 
+    fun saveTypedLrc(song: SongEntity, rawLrc: String) {
+        viewModelScope.launch {
+            val res = lyricsRepository.saveTypedLrc(song, rawLrc)
+            _statusMessage.value = if (res.isSuccess) {
+                "Saved ${res.getOrNull()?.sourceLabel}"
+            } else {
+                "Failed to save .lrc"
+            }
+        }
+    }
+
+    fun updateSongMetadata(
+        songId: Long,
+        title: String,
+        artistName: String,
+        albumName: String,
+        genre: String
+    ) {
+        viewModelScope.launch {
+            musicRepository.updateSongMetadata(songId, title, artistName, albumName, genre)
+            _statusMessage.value = "Updated song info"
+        }
+    }
+
+    fun setSongSortOption(name: String) { viewModelScope.launch { prefsRepo.setSongSortOption(name) } }
+    fun setSongFilterChip(name: String) { viewModelScope.launch { prefsRepo.setSongFilterChip(name) } }
+    fun setSongsGridView(isGrid: Boolean) { viewModelScope.launch { prefsRepo.setSongsGridView(isGrid) } }
+
     fun clearLyrics(songId: Long) {
         viewModelScope.launch { lyricsRepository.clearLyrics(songId) }
     }

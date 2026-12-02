@@ -96,3 +96,13 @@ data class SongLyricsEntity(
     val sourceLabel: String,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "song_metadata_overrides")
+data class SongMetadataOverrideEntity(
+    @PrimaryKey val songId: Long,
+    val title: String,
+    val artistName: String,
+    val albumName: String,
+    val genre: String,
+    val updatedAt: Long = System.currentTimeMillis()
+)

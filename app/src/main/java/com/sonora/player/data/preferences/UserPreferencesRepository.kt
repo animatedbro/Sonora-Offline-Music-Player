@@ -53,6 +53,9 @@ data class UserPreferences(
     val artworkMotionStyle: ArtworkMotionStyle = ArtworkMotionStyle.BREATHING,
     val hapticsEnabled: Boolean = true,
     val compactSongRows: Boolean = false,
+    val songSortOption: String = "TITLE",
+    val songFilterChip: String = "ALL",
+    val songsGridView: Boolean = false,
     val lastQueueIds: String = "",
     val lastQueueIndex: Int = 0,
     val lastPositionMs: Long = 0L,
@@ -76,6 +79,9 @@ class UserPreferencesRepository @Inject constructor(
         val ARTWORK_MOTION = stringPreferencesKey("artwork_motion_style")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val COMPACT_ROWS = booleanPreferencesKey("compact_song_rows")
+        val SONG_SORT = stringPreferencesKey("song_sort_option")
+        val SONG_FILTER = stringPreferencesKey("song_filter_chip")
+        val SONGS_GRID = booleanPreferencesKey("songs_grid_view")
         val LAST_QUEUE_IDS = stringPreferencesKey("last_queue_ids")
         val LAST_QUEUE_INDEX = intPreferencesKey("last_queue_index")
         val LAST_POSITION_MS = longPreferencesKey("last_position_ms")
@@ -100,6 +106,9 @@ class UserPreferencesRepository @Inject constructor(
                 ?: ArtworkMotionStyle.BREATHING,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             compactSongRows = prefs[Keys.COMPACT_ROWS] ?: false,
+            songSortOption = prefs[Keys.SONG_SORT] ?: "TITLE",
+            songFilterChip = prefs[Keys.SONG_FILTER] ?: "ALL",
+            songsGridView = prefs[Keys.SONGS_GRID] ?: false,
             lastQueueIds = prefs[Keys.LAST_QUEUE_IDS] ?: "",
             lastQueueIndex = prefs[Keys.LAST_QUEUE_INDEX] ?: 0,
             lastPositionMs = prefs[Keys.LAST_POSITION_MS] ?: 0L,
@@ -151,6 +160,18 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setSongSortOption(name: String) {
+        context.dataStore.edit { it[Keys.SONG_SORT] = name }
+    }
+
+    suspend fun setSongFilterChip(name: String) {
+        context.dataStore.edit { it[Keys.SONG_FILTER] = name }
+    }
+
+    suspend fun setSongsGridView(isGrid: Boolean) {
+        context.dataStore.edit { it[Keys.SONGS_GRID] = isGrid }
     }
 
     suspend fun setCompactSongRows(enabled: Boolean) {

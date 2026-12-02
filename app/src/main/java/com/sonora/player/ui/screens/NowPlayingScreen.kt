@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -118,6 +119,7 @@ fun NowPlayingScreen(
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
     var showLyricsSourceDialog by remember { mutableStateOf(false) }
+    var showTypeLrcDialog by remember { mutableStateOf(false) }
     var lyricsEnabled by remember { mutableStateOf(false) }
     var showImmersiveLyrics by remember { mutableStateOf(false) }
 
@@ -440,10 +442,64 @@ fun NowPlayingScreen(
                             }
                         }
                     }
+                    Surface(
+                        onClick = {
+                            showLyricsSourceDialog = false
+                            showTypeLrcDialog = true
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Type my own .lrc", style = MaterialTheme.typography.titleMedium)
+                                Text("Write or paste lyrics and save as a .lrc file", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showLyricsSourceDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showTypeLrcDialog && song != null) {
+        var typedLrc by remember(song.id) {
+            mutableStateOf(
+                lyricsEntity?.rawLrc ?: "[00:00.00] ${song.title}\n[00:05.00] "
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { showTypeLrcDialog = false },
+            title = { Text("Write .lrc Lyrics") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = typedLrc,
+                    onValueChange = { typedLrc = it },
+                    label = { Text("Paste or type LRC / lyrics") },
+                    minLines = 6,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (typedLrc.isNotBlank()) {
+                            viewModel.saveTypedLrc(song, typedLrc)
+                            lyricsEnabled = true
+                        }
+                        showTypeLrcDialog = false
+                    }
+                ) { Text("Save & Use .lrc") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTypeLrcDialog = false }) { Text("Cancel") }
             }
         )
     }
