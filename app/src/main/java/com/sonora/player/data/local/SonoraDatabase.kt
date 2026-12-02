@@ -21,6 +21,7 @@ import com.sonora.player.data.local.entity.PlaylistEntity
 import com.sonora.player.data.local.entity.PlaylistSongCrossRef
 import com.sonora.player.data.local.entity.RecentSearchEntity
 import com.sonora.player.data.local.entity.SongEntity
+import com.sonora.player.data.local.entity.SongLyricsEntity
 import com.sonora.player.data.local.entity.WrappedArchiveEntity
 
 class SonoraConverters {
@@ -35,6 +36,7 @@ class SonoraConverters {
 @Database(
     entities = [
         SongEntity::class,
+        SongLyricsEntity::class,
         ArtistEntity::class,
         AlbumEntity::class,
         GenreEntity::class,
@@ -49,7 +51,7 @@ class SonoraConverters {
         MonthlyStatsCacheEntity::class,
         WrappedArchiveEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(SonoraConverters::class)

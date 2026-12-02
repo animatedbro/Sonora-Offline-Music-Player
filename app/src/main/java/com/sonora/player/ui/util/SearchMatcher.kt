@@ -1,6 +1,7 @@
 package com.sonora.player.ui.util
 
 import java.text.Normalizer
+import kotlin.math.abs
 import kotlin.math.min
 
 object SearchMatcher {
@@ -12,20 +13,40 @@ object SearchMatcher {
             .trim()
     }
 
-    fun matches(query: String, target: String): Boolean {
+    /**
+     * Returns a relevance score (> 0) if the query matches target, or 0 if no match.
+     * Higher scores indicate tighter, more precise matches.
+     */
+    fun score(query: String, target: String): Int {
         val q = normalize(query)
         val t = normalize(target)
-        if (q.isBlank()) return true
-        if (t.contains(q)) return true
-        if (q.length < 3) return false
+        if (q.isBlank()) return 1
+        if (t.isBlank()) return 0
 
-        // Token-level fuzzy match allowing 1-2 typos
-        val maxDist = if (q.length <= 5) 1 else 2
-        val tokens = t.split(" ", "-", "_")
-        return tokens.any { token ->
-            token.length >= 2 && levenshtein(q, token.take(q.length + 1)) <= maxDist
+        if (t == q) return 100
+        if (t.startsWith(q)) return 90
+
+        val words = t.split(Regex("[\\s\\-_.,()]+")).filter { it.isNotBlank() }
+        if (words.any { it == q }) return 85
+        if (words.any { it.startsWith(q) }) return 75
+        if (t.contains(q)) return 65
+
+        // Multi-word query: require all query tokens to match tightly
+        val queryTokens = q.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (queryTokens.size > 1 && queryTokens.all { qt -> words.any { it.contains(qt) } }) {
+            return 60
         }
+
+        // Tight fuzzy matching only for queries of length >= 4
+        if (q.length < 4) return 0
+        val maxDist = if (q.length <= 6) 1 else 2
+        val bestWordDist = words
+            .filter { abs(it.length - q.length) <= maxDist }
+            .minOfOrNull { word -> levenshtein(q, word) }
+        return if (bestWordDist != null && bestWordDist <= maxDist) 45 - bestWordDist * 10 else 0
     }
+
+    fun matches(query: String, target: String): Boolean = score(query, target) > 0
 
     private fun levenshtein(a: String, b: String): Int {
         val dp = Array(a.length + 1) { IntArray(b.length + 1) }

@@ -88,3 +88,11 @@ data class RecentSearchEntity(
     @PrimaryKey val query: String,
     val searchedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "song_lyrics")
+data class SongLyricsEntity(
+    @PrimaryKey val songId: Long,
+    val rawLrc: String,
+    val sourceLabel: String,
+    val updatedAt: Long = System.currentTimeMillis()
+)

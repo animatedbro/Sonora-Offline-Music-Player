@@ -13,6 +13,7 @@ import com.sonora.player.data.local.entity.HiddenSongEntity
 import com.sonora.player.data.local.entity.LikeEntity
 import com.sonora.player.data.local.entity.RecentSearchEntity
 import com.sonora.player.data.local.entity.SongEntity
+import com.sonora.player.data.local.entity.SongLyricsEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -155,6 +156,19 @@ interface SongDao {
 
     @Query("DELETE FROM recent_searches")
     suspend fun clearRecentSearches()
+
+    // Lyrics
+    @Query("SELECT * FROM song_lyrics WHERE songId = :songId LIMIT 1")
+    fun observeLyrics(songId: Long): Flow<SongLyricsEntity?>
+
+    @Query("SELECT * FROM song_lyrics WHERE songId = :songId LIMIT 1")
+    suspend fun getLyricsSync(songId: Long): SongLyricsEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLyrics(lyrics: SongLyricsEntity)
+
+    @Query("DELETE FROM song_lyrics WHERE songId = :songId")
+    suspend fun deleteLyrics(songId: Long)
 
     @Transaction
     suspend fun replaceCatalog(

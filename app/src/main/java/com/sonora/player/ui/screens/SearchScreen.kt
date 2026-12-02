@@ -12,18 +12,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -36,10 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sonora.player.R
 import com.sonora.player.data.local.entity.PlaybackSource
 import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
 import com.sonora.player.ui.components.SongRowItem
 
@@ -48,6 +56,8 @@ import com.sonora.player.ui.components.SongRowItem
 fun SearchScreen(
     viewModel: SonoraMainViewModel,
     onBack: () -> Unit,
+    onOpenAlbum: (Long) -> Unit,
+    onOpenArtist: (String) -> Unit,
     onOpenGenre: (String) -> Unit,
     onOpenPlaylist: (Long) -> Unit
 ) {
@@ -55,8 +65,9 @@ fun SearchScreen(
     val recentSearches by viewModel.recentSearches.collectAsState()
     val likedIds by viewModel.likedSongIds.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
+    val allSongs by viewModel.allSongs.collectAsState()
 
-    val results = remember(query, viewModel.allSongs.collectAsState().value) {
+    val results = remember(query, allSongs) {
         viewModel.searchAll(query)
     }
 
@@ -127,17 +138,90 @@ fun SearchScreen(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (results.albums.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Albums",
+                                style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(results.albums, key = { "album_${it.id}" }) { album ->
+                                    Surface(
+                                        onClick = {
+                                            viewModel.saveSearchQuery(query)
+                                            onOpenAlbum(album.id)
+                                        },
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier.width(152.dp)
+                                    ) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
+                                            ArtworkImage(
+                                                artUri = album.artUri,
+                                                contentDescription = album.title,
+                                                modifier = Modifier.size(132.dp),
+                                                cornerRadius = 14.dp
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(album.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${album.artistName} · ${album.songCount} tracks", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (results.artists.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Artists",
+                                style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                        }
+                        items(results.artists, key = { "artist_${it.name}" }) { artist ->
+                            Surface(
+                                onClick = {
+                                    viewModel.saveSearchQuery(query)
+                                    onOpenArtist(artist.name)
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column {
+                                        Text(artist.name, style = MaterialTheme.typography.titleMedium)
+                                        Text("${artist.songCount} songs · ${artist.albumCount} albums", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (results.songs.isNotEmpty()) {
                         item {
                             Text(
                                 "Songs",
                                 style = MaterialTheme.typography.headlineMedium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                             )
                         }
-                        itemsIndexed(results.songs.take(20), key = { _, s -> "song_${s.id}" }) { idx, song ->
+                        itemsIndexed(results.songs.take(25), key = { _, s -> "song_${s.id}" }) { idx, song ->
                             SongRowItem(
                                 song = song,
                                 isPlayingCurrent = playbackState.currentSong?.id == song.id,
@@ -160,7 +244,7 @@ fun SearchScreen(
                             Text(
                                 "Genres",
                                 style = MaterialTheme.typography.headlineMedium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                             )
                         }
                         results.genres.forEach { genre ->
@@ -185,7 +269,7 @@ fun SearchScreen(
                             Text(
                                 "Playlists",
                                 style = MaterialTheme.typography.headlineMedium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                             )
                         }
                         results.playlists.forEach { pl ->

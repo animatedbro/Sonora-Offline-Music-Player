@@ -32,6 +32,8 @@ import com.sonora.player.R
 import com.sonora.player.data.repository.SmartPlaylistType
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.MiniPlayerBar
+import com.sonora.player.ui.screens.AlbumDetailScreen
+import com.sonora.player.ui.screens.ArtistDetailScreen
 import com.sonora.player.ui.screens.GenreDetailScreen
 import com.sonora.player.ui.screens.GenresScreen
 import com.sonora.player.ui.screens.HomeScreen
@@ -70,6 +72,12 @@ sealed class SonoraRoute(val route: String) {
     data object GenreDetail : SonoraRoute("genre/{name}") {
         fun create(name: String) = "genre/${URLEncoder.encode(name, "UTF-8")}"
     }
+    data object AlbumDetail : SonoraRoute("album/{id}") {
+        fun create(id: Long) = "album/$id"
+    }
+    data object ArtistDetail : SonoraRoute("artist/{name}") {
+        fun create(name: String) = "artist/${URLEncoder.encode(name, "UTF-8")}"
+    }
 }
 
 private data class BottomTab(val route: SonoraRoute, val labelRes: Int, val icon: ImageVector)
@@ -93,8 +101,12 @@ fun SonoraAppScaffold(
     )
 
     val topLevelRoutes = tabs.map { it.route.route }.toSet()
-    val showBottomBar = currentRoute in topLevelRoutes || currentRoute?.startsWith("playlist") == true ||
-        currentRoute?.startsWith("smart_playlist") == true || currentRoute?.startsWith("genre") == true
+    val showBottomBar = currentRoute in topLevelRoutes ||
+        currentRoute?.startsWith("playlist") == true ||
+        currentRoute?.startsWith("smart_playlist") == true ||
+        currentRoute?.startsWith("genre") == true ||
+        currentRoute?.startsWith("album") == true ||
+        currentRoute?.startsWith("artist") == true
     val showMiniPlayer = showBottomBar && currentRoute != SonoraRoute.Reels.route && playbackState.currentSong != null
 
     val startDestination = if (initialWrappedYear != null) {
@@ -166,7 +178,9 @@ fun SonoraAppScaffold(
                         viewModel = viewModel,
                         onOpenSearch = { navController.navigate(SonoraRoute.Search.route) },
                         onOpenPlaylist = { id -> navController.navigate(SonoraRoute.PlaylistDetail.create(id)) },
-                        onOpenSmartPlaylist = { type -> navController.navigate(SonoraRoute.SmartPlaylist.create(type)) }
+                        onOpenSmartPlaylist = { type -> navController.navigate(SonoraRoute.SmartPlaylist.create(type)) },
+                        onOpenAlbum = { id -> navController.navigate(SonoraRoute.AlbumDetail.create(id)) },
+                        onOpenArtist = { name -> navController.navigate(SonoraRoute.ArtistDetail.create(name)) }
                     )
                 }
                 composable(SonoraRoute.Genres.route) {
@@ -180,6 +194,8 @@ fun SonoraAppScaffold(
                     SearchScreen(
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
+                        onOpenAlbum = { id -> navController.navigate(SonoraRoute.AlbumDetail.create(id)) },
+                        onOpenArtist = { name -> navController.navigate(SonoraRoute.ArtistDetail.create(name)) },
                         onOpenGenre = { name -> navController.navigate(SonoraRoute.GenreDetail.create(name)) },
                         onOpenPlaylist = { id -> navController.navigate(SonoraRoute.PlaylistDetail.create(id)) }
                     )
@@ -248,6 +264,29 @@ fun SonoraAppScaffold(
                     GenreDetailScreen(
                         viewModel = viewModel,
                         genreName = decoded,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(
+                    route = SonoraRoute.AlbumDetail.route,
+                    arguments = listOf(navArgument("id") { type = NavType.LongType })
+                ) { entry ->
+                    val id = entry.arguments?.getLong("id") ?: 0L
+                    AlbumDetailScreen(
+                        viewModel = viewModel,
+                        albumId = id,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(
+                    route = SonoraRoute.ArtistDetail.route,
+                    arguments = listOf(navArgument("name") { type = NavType.StringType })
+                ) { entry ->
+                    val raw = entry.arguments?.getString("name") ?: ""
+                    val decoded = URLDecoder.decode(raw, "UTF-8")
+                    ArtistDetailScreen(
+                        viewModel = viewModel,
+                        artistName = decoded,
                         onBack = { navController.popBackStack() }
                     )
                 }

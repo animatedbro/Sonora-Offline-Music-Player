@@ -12,7 +12,9 @@ import com.sonora.player.data.preferences.UserPreferences
 import com.sonora.player.data.preferences.UserPreferencesRepository
 import com.sonora.player.data.repository.BackupRepository
 import com.sonora.player.data.repository.DailyFiveItem
+import com.sonora.player.data.local.entity.SongLyricsEntity
 import com.sonora.player.data.repository.DailyRecommendationRepository
+import com.sonora.player.data.repository.LyricsRepository
 import com.sonora.player.data.repository.MusicRepository
 import com.sonora.player.data.repository.PlaylistRepository
 import com.sonora.player.data.repository.SmartPlaylistType
@@ -46,6 +48,7 @@ class SonoraMainViewModel @Inject constructor(
     private val dailyRepo: DailyRecommendationRepository,
     private val statsRepository: StatsRepository,
     private val backupRepository: BackupRepository,
+    private val lyricsRepository: LyricsRepository,
     private val prefsRepo: UserPreferencesRepository
 ) : ViewModel() {
 
@@ -286,19 +289,69 @@ class SonoraMainViewModel @Inject constructor(
         viewModelScope.launch { musicRepository.clearRecentSearches() }
     }
 
+    fun observeLyrics(songId: Long): Flow<SongLyricsEntity?> =
+        lyricsRepository.observeLyrics(songId)
+
+    fun loadLocalLrc(song: SongEntity) {
+        viewModelScope.launch {
+            val res = lyricsRepository.loadFromLocalLrcFile(song)
+            _statusMessage.value = if (res.isSuccess) {
+                "Loaded lyrics from ${res.getOrNull()?.sourceLabel}"
+            } else {
+                res.exceptionOrNull()?.message ?: "No matching local .lrc file found"
+            }
+        }
+    }
+
+    fun importLrc(songId: Long, uri: Uri) {
+        viewModelScope.launch {
+            val res = lyricsRepository.importLrcFromUri(songId, uri)
+            _statusMessage.value = if (res.isSuccess) {
+                "Imported .lrc lyrics"
+            } else {
+                "Failed to import .lrc file"
+            }
+        }
+    }
+
+    fun clearLyrics(songId: Long) {
+        viewModelScope.launch { lyricsRepository.clearLyrics(songId) }
+    }
+
     fun searchAll(query: String): SearchResults {
         if (query.isBlank()) return SearchResults()
-        val songs = allSongs.value.filter {
-            SearchMatcher.matches(query, it.title) ||
-                SearchMatcher.matches(query, it.artistName) ||
-                SearchMatcher.matches(query, it.albumName)
-        }
-        val matchedArtists = artists.value.filter { SearchMatcher.matches(query, it.name) }
-        val matchedAlbums = albums.value.filter {
-            SearchMatcher.matches(query, it.title) || SearchMatcher.matches(query, it.artistName)
-        }
-        val matchedGenres = genres.value.filter { SearchMatcher.matches(query, it.name) }
-        val matchedPlaylists = playlists.value.filter { SearchMatcher.matches(query, it.name) }
+        val songs = allSongs.value.mapNotNull { s ->
+            val score = maxOf(
+                SearchMatcher.score(query, s.title),
+                (SearchMatcher.score(query, s.artistName) * 0.85).toInt(),
+                (SearchMatcher.score(query, s.albumName) * 0.75).toInt()
+            )
+            if (score > 0) s to score else null
+        }.sortedByDescending { it.second }.map { it.first }
+
+        val matchedAlbums = albums.value.mapNotNull { a ->
+            val score = maxOf(
+                SearchMatcher.score(query, a.title),
+                (SearchMatcher.score(query, a.artistName) * 0.75).toInt()
+            )
+            if (score > 0) a to score else null
+        }.sortedByDescending { it.second }.map { it.first }
+
+        val matchedArtists = artists.value.mapNotNull { ar ->
+            val score = SearchMatcher.score(query, ar.name)
+            if (score > 0) ar to score else null
+        }.sortedByDescending { it.second }.map { it.first }
+
+        val matchedGenres = genres.value.mapNotNull { g ->
+            val score = SearchMatcher.score(query, g.name)
+            if (score > 0) g to score else null
+        }.sortedByDescending { it.second }.map { it.first }
+
+        val matchedPlaylists = playlists.value.mapNotNull { pl ->
+            val score = SearchMatcher.score(query, pl.name)
+            if (score > 0) pl to score else null
+        }.sortedByDescending { it.second }.map { it.first }
+
         return SearchResults(songs, matchedArtists, matchedAlbums, matchedGenres, matchedPlaylists)
     }
 
