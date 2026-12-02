@@ -64,7 +64,8 @@ fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenInsights: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenWrapped: () -> Unit
+    onOpenWrapped: () -> Unit,
+    onOpenDailyPack: () -> Unit
 ) {
     val allSongs by viewModel.allSongs.collectAsState()
     val dailyFive by viewModel.dailyFive.collectAsState()
@@ -186,19 +187,27 @@ fun HomeScreen(
                                 text = stringResource(R.string.daily_five_title),
                                 style = MaterialTheme.typography.headlineMedium
                             )
-                            FilledTonalButton(
-                                onClick = {
-                                    viewModel.playbackController.playSongs(
-                                        dailyFive.map { it.song },
-                                        0,
-                                        PlaybackSource.DAILY_FIVE
-                                    )
-                                },
-                                shape = CircleShape
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.play_all))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(
+                                    onClick = onOpenDailyPack,
+                                    shape = CircleShape
+                                ) {
+                                    Text("Open Pack")
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        viewModel.playbackController.playSongs(
+                                            dailyFive.map { it.song },
+                                            0,
+                                            PlaybackSource.DAILY_FIVE
+                                        )
+                                    },
+                                    shape = CircleShape
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.play_all))
+                                }
                             }
                         }
                         Spacer(Modifier.height(12.dp))

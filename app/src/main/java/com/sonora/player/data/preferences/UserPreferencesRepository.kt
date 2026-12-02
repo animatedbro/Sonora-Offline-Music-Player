@@ -56,6 +56,8 @@ data class UserPreferences(
     val songSortOption: String = "TITLE",
     val songFilterChip: String = "ALL",
     val songsGridView: Boolean = false,
+    val dailyPackEnabled: Boolean = true,
+    val lastOpenedPackDate: String = "",
     val lastQueueIds: String = "",
     val lastQueueIndex: Int = 0,
     val lastPositionMs: Long = 0L,
@@ -82,6 +84,8 @@ class UserPreferencesRepository @Inject constructor(
         val SONG_SORT = stringPreferencesKey("song_sort_option")
         val SONG_FILTER = stringPreferencesKey("song_filter_chip")
         val SONGS_GRID = booleanPreferencesKey("songs_grid_view")
+        val DAILY_PACK_ENABLED = booleanPreferencesKey("daily_pack_enabled")
+        val LAST_OPENED_PACK_DATE = stringPreferencesKey("last_opened_pack_date")
         val LAST_QUEUE_IDS = stringPreferencesKey("last_queue_ids")
         val LAST_QUEUE_INDEX = intPreferencesKey("last_queue_index")
         val LAST_POSITION_MS = longPreferencesKey("last_position_ms")
@@ -109,6 +113,8 @@ class UserPreferencesRepository @Inject constructor(
             songSortOption = prefs[Keys.SONG_SORT] ?: "TITLE",
             songFilterChip = prefs[Keys.SONG_FILTER] ?: "ALL",
             songsGridView = prefs[Keys.SONGS_GRID] ?: false,
+            dailyPackEnabled = prefs[Keys.DAILY_PACK_ENABLED] ?: true,
+            lastOpenedPackDate = prefs[Keys.LAST_OPENED_PACK_DATE] ?: "",
             lastQueueIds = prefs[Keys.LAST_QUEUE_IDS] ?: "",
             lastQueueIndex = prefs[Keys.LAST_QUEUE_INDEX] ?: 0,
             lastPositionMs = prefs[Keys.LAST_POSITION_MS] ?: 0L,
@@ -168,6 +174,14 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setSongFilterChip(name: String) {
         context.dataStore.edit { it[Keys.SONG_FILTER] = name }
+    }
+
+    suspend fun setDailyPackEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DAILY_PACK_ENABLED] = enabled }
+    }
+
+    suspend fun setLastOpenedPackDate(dateKey: String) {
+        context.dataStore.edit { it[Keys.LAST_OPENED_PACK_DATE] = dateKey }
     }
 
     suspend fun setSongsGridView(isGrid: Boolean) {

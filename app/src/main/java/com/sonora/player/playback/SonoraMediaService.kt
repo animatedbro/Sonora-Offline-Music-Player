@@ -68,10 +68,17 @@ class SonoraMediaService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val songId = mediaItem?.mediaId?.toLongOrNull() ?: return
                 val dur = mediaItem.mediaMetadata.extras?.getLong("durationMs") ?: player.duration.coerceAtLeast(0L)
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                val isRepeat = reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || isRepeat) {
                     playEventLogger.onTrackCompleted()
                 }
-                playEventLogger.onTrackStarted(songId, dur, currentSource, player.isPlaying)
+                playEventLogger.onTrackStarted(
+                    songId = songId,
+                    durationMs = dur,
+                    source = currentSource,
+                    isPlaying = player.isPlaying,
+                    forceNewSession = isRepeat
+                )
                 persistQueueSnapshot()
             }
 

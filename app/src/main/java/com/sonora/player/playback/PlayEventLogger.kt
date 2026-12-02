@@ -26,11 +26,11 @@ class PlayEventLogger @Inject constructor(
     private var resumeWallClockMs: Long? = null
 
     @Synchronized
-    fun onTrackStarted(songId: Long, durationMs: Long, source: PlaybackSource, isPlaying: Boolean) {
-        if (activeSongId != null && activeSongId != songId) {
-            flushInternal(skipped = true)
+    fun onTrackStarted(songId: Long, durationMs: Long, source: PlaybackSource, isPlaying: Boolean, forceNewSession: Boolean = false) {
+        if (activeSongId != null && (activeSongId != songId || forceNewSession)) {
+            flushInternal(skipped = !forceNewSession)
         }
-        if (activeSongId != songId) {
+        if (activeSongId != songId || forceNewSession) {
             activeSongId = songId
             activeTrackDurationMs = durationMs.coerceAtLeast(1L)
             activeSource = source

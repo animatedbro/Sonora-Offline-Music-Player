@@ -34,6 +34,7 @@ import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.MiniPlayerBar
 import com.sonora.player.ui.screens.AlbumDetailScreen
 import com.sonora.player.ui.screens.ArtistDetailScreen
+import com.sonora.player.ui.screens.DailyPackScreen
 import com.sonora.player.ui.screens.GenreDetailScreen
 import com.sonora.player.ui.screens.GenresScreen
 import com.sonora.player.ui.screens.HomeScreen
@@ -60,6 +61,7 @@ sealed class SonoraRoute(val route: String) {
     data object NowPlaying : SonoraRoute("now_playing")
     data object Insights : SonoraRoute("insights")
     data object Settings : SonoraRoute("settings")
+    data object DailyPack : SonoraRoute("daily_pack")
     data object Wrapped : SonoraRoute("wrapped/{year}") {
         fun create(year: Int) = "wrapped/$year"
     }
@@ -91,6 +93,20 @@ fun SonoraAppScaffold(
     val navBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStack?.destination?.route
     val playbackState by viewModel.playbackState.collectAsState()
+    val prefs by viewModel.preferences.collectAsState()
+    val dailyFive by viewModel.dailyFive.collectAsState()
+    val todayKey = LocalDate.now().toString()
+
+    androidx.compose.runtime.LaunchedEffect(prefs.dailyPackEnabled, prefs.lastOpenedPackDate, dailyFive.size) {
+        if (initialWrappedYear == null &&
+            prefs.dailyPackEnabled &&
+            dailyFive.isNotEmpty() &&
+            prefs.lastOpenedPackDate != todayKey &&
+            currentRoute == SonoraRoute.Home.route
+        ) {
+            navController.navigate(SonoraRoute.DailyPack.route)
+        }
+    }
 
     val tabs = listOf(
         BottomTab(SonoraRoute.Home, R.string.nav_home, Icons.Rounded.Home),
@@ -158,7 +174,8 @@ fun SonoraAppScaffold(
                         onOpenSearch = { navController.navigate(SonoraRoute.Search.route) },
                         onOpenInsights = { navController.navigate(SonoraRoute.Insights.route) },
                         onOpenSettings = { navController.navigate(SonoraRoute.Settings.route) },
-                        onOpenWrapped = { navController.navigate(SonoraRoute.Wrapped.create(LocalDate.now().year)) }
+                        onOpenWrapped = { navController.navigate(SonoraRoute.Wrapped.create(LocalDate.now().year)) },
+                        onOpenDailyPack = { navController.navigate(SonoraRoute.DailyPack.route) }
                     )
                 }
                 composable(SonoraRoute.Reels.route) {
@@ -210,6 +227,12 @@ fun SonoraAppScaffold(
                     InsightsScreen(
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(SonoraRoute.DailyPack.route) {
+                    DailyPackScreen(
+                        viewModel = viewModel,
+                        onFinishToHome = { navController.popBackStack() }
                     )
                 }
                 composable(SonoraRoute.Settings.route) {

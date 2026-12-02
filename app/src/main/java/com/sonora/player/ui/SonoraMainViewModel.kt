@@ -346,6 +346,10 @@ class SonoraMainViewModel @Inject constructor(
     fun setSongSortOption(name: String) { viewModelScope.launch { prefsRepo.setSongSortOption(name) } }
     fun setSongFilterChip(name: String) { viewModelScope.launch { prefsRepo.setSongFilterChip(name) } }
     fun setSongsGridView(isGrid: Boolean) { viewModelScope.launch { prefsRepo.setSongsGridView(isGrid) } }
+    fun setDailyPackEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setDailyPackEnabled(enabled) } }
+    fun markTodayPackOpened() {
+        viewModelScope.launch { prefsRepo.setLastOpenedPackDate(LocalDate.now().toString()) }
+    }
 
     fun clearLyrics(songId: Long) {
         viewModelScope.launch { lyricsRepository.clearLyrics(songId) }

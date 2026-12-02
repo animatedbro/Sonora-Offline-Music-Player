@@ -173,6 +173,12 @@ fun SettingsScreen(
                     valueRange = 0f..60f
                 )
                 SettingToggleRow(
+                    title = "Daily Five card pack opening",
+                    subtitle = "Open a 5-song card pack once a day at midnight",
+                    checked = prefs.dailyPackEnabled,
+                    onCheckedChange = { viewModel.setDailyPackEnabled(it) }
+                )
+                SettingToggleRow(
                     title = "Reels: start from highlight",
                     subtitle = "Skip the first 28% when autoplaying in Reels",
                     checked = prefs.reelsStartFromHighlight,
