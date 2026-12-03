@@ -46,6 +46,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -219,49 +229,92 @@ fun InsightsScreen(
                         )
                     }
                     if (!portraitUri.isNullOrBlank()) {
+                        val popSlide = remember(portraitUri) { Animatable(120f) }
+                        val popScale = remember(portraitUri) { Animatable(0.76f) }
+                        LaunchedEffect(portraitUri) {
+                            popSlide.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                        }
+                        LaunchedEffect(portraitUri) {
+                            popScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                        }
+                        val pAnim = rememberInfiniteTransition(label = "insightsPortraitMotion")
+                        val bobY by pAnim.animateFloat(-4f, 4f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Reverse), label = "bobY")
+                        val tilt by pAnim.animateFloat(-1.8f, 1.8f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Reverse), label = "tilt")
+                        val sparklePhase by pAnim.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Reverse), label = "sparkle")
+
                         Surface(
                             shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
-                            border = BorderStroke(1.5.dp, LavenderSecondary.copy(alpha = 0.45f)),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
+                            border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(CoralAccent.copy(alpha = 0.65f), LavenderSecondary.copy(alpha = 0.65f)))),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 18.dp, top = 12.dp, bottom = 0.dp, end = 8.dp),
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                Column(
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Canvas(modifier = Modifier.matchParentSize()) {
+                                    val cx = size.width * 0.82f
+                                    val cy = size.height * 0.56f
+                                    drawCircle(CoralAccent.copy(alpha = 0.14f + sparklePhase * 0.08f), 46f + sparklePhase * 12f, Offset(cx, cy))
+                                    drawCircle(LavenderSecondary.copy(alpha = 0.28f), 58f + sparklePhase * 14f, Offset(cx, cy), style = Stroke(2.5f))
+                                    // Two twinkling 4-point sparkles around portrait
+                                    listOf(
+                                        Triple(size.width * 0.66f, size.height * 0.22f, 9f + sparklePhase * 5f),
+                                        Triple(size.width * 0.93f, size.height * 0.28f, 12f - sparklePhase * 4f)
+                                    ).forEach { (sx, sy, sr) ->
+                                        val sp = Path().apply {
+                                            moveTo(sx, sy - sr)
+                                            lineTo(sx + sr * 0.28f, sy - sr * 0.28f)
+                                            lineTo(sx + sr, sy)
+                                            lineTo(sx + sr * 0.28f, sy + sr * 0.28f)
+                                            lineTo(sx, sy + sr)
+                                            lineTo(sx - sr * 0.28f, sy + sr * 0.28f)
+                                            lineTo(sx - sr, sy)
+                                            lineTo(sx - sr * 0.28f, sy - sr * 0.28f)
+                                            close()
+                                        }
+                                        drawPath(sp, CoralAccent.copy(alpha = 0.72f))
+                                    }
+                                }
+                                Row(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .padding(bottom = 14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        .fillMaxWidth()
+                                        .padding(start = 18.dp, top = 12.dp, bottom = 0.dp, end = 8.dp),
+                                    verticalAlignment = Alignment.Bottom
                                 ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = CoralAccent.copy(alpha = 0.2f)
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(bottom = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = CoralAccent.copy(alpha = 0.2f)
+                                        ) {
+                                            Text(
+                                                "DAILY STATS REACTION",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CoralAccent,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
                                         Text(
-                                            "DAILY STATS REACTION",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = CoralAccent,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            text = reaction,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
-                                    Text(
-                                        text = reaction,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                    Spacer(Modifier.width(8.dp))
+                                    CharacterPortraitImage(
+                                        assetUri = portraitUri,
+                                        contentDescription = "Character reaction to stats",
+                                        modifier = Modifier
+                                            .size(128.dp)
+                                            .offset { IntOffset(popSlide.value.roundToInt(), bobY.roundToInt()) }
+                                            .scale(popScale.value)
+                                            .rotate(tilt)
                                     )
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                CharacterPortraitImage(
-                                    assetUri = portraitUri,
-                                    contentDescription = "Character reaction to stats",
-                                    modifier = Modifier.size(124.dp)
-                                )
                             }
                         }
                     }

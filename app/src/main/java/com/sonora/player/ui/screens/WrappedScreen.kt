@@ -36,6 +36,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -274,38 +280,86 @@ fun WrappedScreen(
                     }
                     val slidePortrait = wrappedPortraits.getOrNull(idx)
                     if (!slidePortrait.isNullOrBlank()) {
-                        val slideOffset = remember(idx) { Animatable(80f) }
+                        val slideOffset = remember(idx) { Animatable(90f) }
+                        val charPop = remember(idx) { Animatable(0.68f) }
                         LaunchedEffect(idx) {
                             slideOffset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
                         }
+                        LaunchedEffect(idx) {
+                            charPop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                        }
+                        val wAnim = rememberInfiniteTransition(label = "wrappedPortraitMotion")
+                        val wBob by wAnim.animateFloat(-3.5f, 3.5f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Reverse), label = "wBob")
+                        val wTilt by wAnim.animateFloat(-2.2f, 2.2f, infiniteRepeatable(tween(2100, easing = LinearEasing), RepeatMode.Reverse), label = "wTilt")
+                        val wRay by wAnim.animateFloat(0f, 360f, infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart), label = "wRay")
+                        val wPulse by wAnim.animateFloat(0f, 1f, infiniteRepeatable(tween(1900, easing = LinearEasing), RepeatMode.Reverse), label = "wPulse")
+
                         Spacer(Modifier.height(10.dp))
                         Surface(
                             shape = RoundedCornerShape(24.dp),
-                            color = Color.White.copy(alpha = 0.10f),
-                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.24f)),
+                            color = Color.White.copy(alpha = 0.11f),
+                            border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(Color(0xFFFF8A73).copy(alpha = 0.75f), Color(0xFF9B8CFF).copy(alpha = 0.75f)))),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .offset { IntOffset(0, slideOffset.value.roundToInt()) }
                         ) {
-                            Row(
-                                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 6.dp, bottom = 0.dp),
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                Text(
-                                    text = PortraitCatalog.wrappedReaction(idx, r),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(bottom = 12.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                CharacterPortraitImage(
-                                    assetUri = slidePortrait,
-                                    contentDescription = "Wrapped character reaction",
-                                    modifier = Modifier.size(104.dp)
-                                )
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Canvas(modifier = Modifier.matchParentSize()) {
+                                    val cx = size.width * 0.84f
+                                    val cy = size.height * 0.58f
+                                    val rMax = 74f
+                                    repeat(8) { rayIdx ->
+                                        val a1 = Math.toRadians((wRay + rayIdx * 45f).toDouble())
+                                        val a2 = Math.toRadians((wRay + rayIdx * 45f + 16f).toDouble())
+                                        val rayPath = Path().apply {
+                                            moveTo(cx, cy)
+                                            lineTo((cx + rMax * cos(a1)).toFloat(), (cy + rMax * sin(a1)).toFloat())
+                                            lineTo((cx + rMax * cos(a2)).toFloat(), (cy + rMax * sin(a2)).toFloat())
+                                            close()
+                                        }
+                                        drawPath(rayPath, Color(0xFFFF8A73).copy(alpha = 0.16f))
+                                    }
+                                    drawCircle(Color(0xFF9B8CFF).copy(alpha = 0.30f), 42f + wPulse * 10f, Offset(cx, cy), style = Stroke(2f))
+                                    val sx = size.width * 0.70f
+                                    val sy = size.height * 0.24f
+                                    val sr = 8f + wPulse * 5f
+                                    val star = Path().apply {
+                                        moveTo(sx, sy - sr)
+                                        lineTo(sx + sr * 0.28f, sy - sr * 0.28f)
+                                        lineTo(sx + sr, sy)
+                                        lineTo(sx + sr * 0.28f, sy + sr * 0.28f)
+                                        lineTo(sx, sy + sr)
+                                        lineTo(sx - sr * 0.28f, sy + sr * 0.28f)
+                                        lineTo(sx - sr, sy)
+                                        lineTo(sx - sr * 0.28f, sy - sr * 0.28f)
+                                        close()
+                                    }
+                                    drawPath(star, Color(0xFFFFD166).copy(alpha = 0.85f))
+                                }
+                                Row(
+                                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 6.dp, bottom = 0.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    Text(
+                                        text = PortraitCatalog.wrappedReaction(idx, r),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(bottom = 12.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    CharacterPortraitImage(
+                                        assetUri = slidePortrait,
+                                        contentDescription = "Wrapped character reaction",
+                                        modifier = Modifier
+                                            .size(110.dp)
+                                            .offset { IntOffset(0, wBob.roundToInt()) }
+                                            .scale(charPop.value)
+                                            .rotate(wTilt)
+                                    )
+                                }
                             }
                         }
                     }
