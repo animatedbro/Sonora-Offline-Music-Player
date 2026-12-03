@@ -14,6 +14,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,17 +53,24 @@ class MainActivity : ComponentActivity() {
             }
 
             SonoraTheme(themeMode = prefs.themeMode, appColorScheme = prefs.appColorScheme) {
-                if (!hasPermission) {
-                    OnboardingScreen(
-                        onPermissionGranted = {
-                            hasPermission = true
-                        }
-                    )
-                } else {
-                    SonoraAppScaffold(
-                        viewModel = viewModel,
-                        initialWrappedYear = initialWrappedYear
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .displayCutoutPadding()
+                ) {
+                    if (!hasPermission) {
+                        OnboardingScreen(
+                            onPermissionGranted = {
+                                hasPermission = true
+                            }
+                        )
+                    } else {
+                        SonoraAppScaffold(
+                            viewModel = viewModel,
+                            initialWrappedYear = initialWrappedYear
+                        )
+                    }
                 }
             }
         }

@@ -85,7 +85,7 @@ class PlaybackController @Inject constructor(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.update { it.copy(isPlaying = isPlaying) }
                 val s = _state.value.currentSong
-                SonoraWidgetUpdater.updateAll(context, s?.title ?: "Sonora", s?.artistName ?: "Offline Library", isPlaying)
+                SonoraWidgetUpdater.updateAll(context, s?.title ?: "Sonora", s?.artistName ?: "Offline Library", isPlaying, s?.albumArtUri)
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -132,7 +132,7 @@ class PlaybackController @Inject constructor(
         val idx = controller.currentMediaItemIndex
         val currentId = controller.currentMediaItem?.mediaId?.toLongOrNull()
         val song = currentQueueSongs.getOrNull(idx) ?: currentQueueSongs.firstOrNull { it.id == currentId }
-        SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
+        SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying, song?.albumArtUri)
         _state.update {
             it.copy(
                 currentSong = song,

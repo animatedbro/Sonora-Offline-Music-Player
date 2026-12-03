@@ -185,14 +185,17 @@ fun HomeScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.daily_five_title),
-                                style = MaterialTheme.typography.headlineMedium
+                                style = MaterialTheme.typography.headlineMedium,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f)
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FilledTonalButton(
                                     onClick = onOpenDailyPack,
-                                    shape = CircleShape
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
-                                    Text("Open Pack")
+                                    Text("Pack", maxLines = 1, softWrap = false)
                                 }
                                 FilledTonalButton(
                                     onClick = {
@@ -202,11 +205,12 @@ fun HomeScreen(
                                             PlaybackSource.DAILY_FIVE
                                         )
                                     },
-                                    shape = CircleShape
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
-                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.play_all))
+                                    Text(stringResource(R.string.play_all), maxLines = 1, softWrap = false)
                                 }
                             }
                         }
