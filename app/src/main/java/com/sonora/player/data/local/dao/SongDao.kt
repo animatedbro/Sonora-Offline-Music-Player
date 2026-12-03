@@ -165,8 +165,8 @@ interface SongDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMetadataOverride(override: SongMetadataOverrideEntity)
 
-    @Query("UPDATE songs SET title = :title, artistName = :artistName, albumName = :albumName, genre = :genre WHERE id = :songId")
-    suspend fun updateSongMetadata(songId: Long, title: String, artistName: String, albumName: String, genre: String)
+    @Query("UPDATE songs SET title = :title, artistName = :artistName, albumName = :albumName, genre = :genre, albumArtUri = COALESCE(:albumArtUri, albumArtUri) WHERE id = :songId")
+    suspend fun updateSongMetadata(songId: Long, title: String, artistName: String, albumName: String, genre: String, albumArtUri: String?)
 
     // Lyrics
     @Query("SELECT * FROM song_lyrics WHERE songId = :songId LIMIT 1")

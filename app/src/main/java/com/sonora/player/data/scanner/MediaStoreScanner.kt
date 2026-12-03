@@ -111,7 +111,8 @@ class MediaStoreScanner @Inject constructor(
                             title = override.title,
                             artistName = override.artistName,
                             albumName = override.albumName,
-                            genre = override.genre
+                            genre = override.genre,
+                            albumArtUri = override.albumArtUri ?: existing.albumArtUri
                         )
                     } else existing
                     val normalizedGenre = GenreNormalizer.normalize(base.genre, customAliases)
@@ -159,6 +160,7 @@ class MediaStoreScanner @Inject constructor(
                 val finalArtist = override?.artistName ?: artistName
                 val finalAlbum = override?.albumName ?: albumName
                 val finalGenre = override?.genre ?: genre
+                val finalArtUri = override?.albumArtUri ?: albumArtUri
                 scannedSongs.add(
                     SongEntity(
                         id = id,
@@ -173,7 +175,7 @@ class MediaStoreScanner @Inject constructor(
                         trackNumber = trackNumber,
                         contentUri = contentUri.toString(),
                         filePath = filePath,
-                        albumArtUri = albumArtUri,
+                        albumArtUri = finalArtUri,
                         dateAdded = dateAdded,
                         dateModified = dateModified,
                         sizeBytes = sizeBytes,

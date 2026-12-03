@@ -102,7 +102,8 @@ class MusicRepository @Inject constructor(
         title: String,
         artistName: String,
         albumName: String,
-        genre: String
+        genre: String,
+        albumArtUri: String? = null
     ) {
         val cleanTitle = title.trim().ifBlank { "Untitled Track" }
         val cleanArtist = artistName.trim().ifBlank { "Unknown Artist" }
@@ -114,10 +115,11 @@ class MusicRepository @Inject constructor(
                 title = cleanTitle,
                 artistName = cleanArtist,
                 albumName = cleanAlbum,
-                genre = cleanGenre
+                genre = cleanGenre,
+                albumArtUri = albumArtUri
             )
         )
-        songDao.updateSongMetadata(songId, cleanTitle, cleanArtist, cleanAlbum, cleanGenre)
+        songDao.updateSongMetadata(songId, cleanTitle, cleanArtist, cleanAlbum, cleanGenre, albumArtUri)
         scanner.scanLibrary(forceFullRescan = false)
     }
 

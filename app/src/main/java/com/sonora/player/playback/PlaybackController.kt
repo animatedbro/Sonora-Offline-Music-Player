@@ -13,6 +13,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.sonora.player.data.local.entity.PlaybackSource
+import com.sonora.player.widget.SonoraWidgetUpdater
 import com.sonora.player.data.local.entity.SongEntity
 import com.sonora.player.data.preferences.UserPreferencesRepository
 import com.sonora.player.data.repository.MusicRepository
@@ -82,7 +83,10 @@ class PlaybackController @Inject constructor(
     private fun attachListener(controller: MediaController) {
         controller.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                _state.update { it.copy(isPlaying = isPlaying) }
+                SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
+        _state.update { it.copy(isPlaying = isPlaying) }
+                val s = _state.value.currentSong
+                SonoraWidgetUpdater.updateAll(context, s?.title ?: "Sonora", s?.artistName ?: "Offline Library", isPlaying)
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -90,11 +94,13 @@ class PlaybackController @Inject constructor(
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-                _state.update { it.copy(shuffleEnabled = shuffleModeEnabled) }
+                SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
+        _state.update { it.copy(shuffleEnabled = shuffleModeEnabled) }
             }
 
             override fun onRepeatModeChanged(repeatMode: Int) {
-                _state.update { it.copy(repeatMode = repeatMode) }
+                SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
+        _state.update { it.copy(repeatMode = repeatMode) }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -129,6 +135,7 @@ class PlaybackController @Inject constructor(
         val idx = controller.currentMediaItemIndex
         val currentId = controller.currentMediaItem?.mediaId?.toLongOrNull()
         val song = currentQueueSongs.getOrNull(idx) ?: currentQueueSongs.firstOrNull { it.id == currentId }
+        SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
         _state.update {
             it.copy(
                 currentSong = song,
@@ -150,7 +157,8 @@ class PlaybackController @Inject constructor(
             while (true) {
                 val c = mediaController
                 if (c != null && c.isPlaying) {
-                    _state.update {
+                    SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
+        _state.update {
                         it.copy(
                             positionMs = c.currentPosition.coerceAtLeast(0L),
                             durationMs = it.currentSong?.durationMs ?: c.duration.coerceAtLeast(0L)
@@ -218,6 +226,7 @@ class PlaybackController @Inject constructor(
 
     fun seekTo(positionMs: Long) {
         mediaController?.seekTo(positionMs.coerceAtLeast(0L))
+        SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
         _state.update { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
     }
 
@@ -241,6 +250,7 @@ class PlaybackController @Inject constructor(
 
     fun setPlaybackSpeed(speed: Float) {
         mediaController?.setPlaybackSpeed(speed)
+        SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
         _state.update { it.copy(playbackSpeed = speed) }
     }
 
@@ -291,17 +301,20 @@ class PlaybackController @Inject constructor(
     fun setSleepTimer(minutes: Int?) {
         sleepTimerJob?.cancel()
         if (minutes == null || minutes <= 0) {
-            _state.update { it.copy(sleepTimerRemainingSec = null) }
+            SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
+        _state.update { it.copy(sleepTimerRemainingSec = null) }
             return
         }
         sleepTimerJob = scope.launch {
             var remaining = minutes * 60
             while (remaining > 0) {
-                _state.update { it.copy(sleepTimerRemainingSec = remaining) }
+                SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
+        _state.update { it.copy(sleepTimerRemainingSec = remaining) }
                 delay(1000L)
                 remaining--
             }
-            _state.update { it.copy(sleepTimerRemainingSec = null) }
+            SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
+        _state.update { it.copy(sleepTimerRemainingSec = null) }
             mediaController?.pause()
         }
     }

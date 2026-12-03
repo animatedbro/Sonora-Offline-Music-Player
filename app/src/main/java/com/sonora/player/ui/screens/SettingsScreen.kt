@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FilterChip
 import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.NowPlayingStyle
 import com.sonora.player.data.preferences.ProgressBarStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -96,23 +97,30 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item {
-                Text("Appearance", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
+                Text("Personalization", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(10.dp))
+                Text("Theme", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { mode ->
-                        TextButton(onClick = { viewModel.setThemeMode(mode) }) {
-                            Text(
-                                mode.name.lowercase().replaceFirstChar { it.uppercase() },
-                                color = if (prefs.themeMode == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        FilterChip(
+                            selected = prefs.themeMode == mode,
+                            onClick = { viewModel.setThemeMode(mode) },
+                            label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        )
                     }
                 }
-            }
-
-            item {
-                Text("Customization", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("Now Playing screen style", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NowPlayingStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = prefs.nowPlayingStyle == style,
+                            onClick = { viewModel.setNowPlayingStyle(style) },
+                            label = { Text(style.label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 Text("Progress bar style", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProgressBarStyle.entries.forEach { style ->

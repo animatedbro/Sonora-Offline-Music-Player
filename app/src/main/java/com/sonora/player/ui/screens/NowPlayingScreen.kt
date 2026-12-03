@@ -93,6 +93,8 @@ import coil.compose.AsyncImage
 import com.sonora.player.R
 import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.NowPlayingStyle
+import androidx.compose.foundation.BorderStroke
 import com.sonora.player.domain.lyrics.LrcLine
 import com.sonora.player.domain.lyrics.LrcParser
 import com.sonora.player.ui.SonoraMainViewModel
@@ -171,7 +173,9 @@ fun NowPlayingScreen(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        palette.background.copy(alpha = 0.95f),
+                        palette.primary.copy(alpha = 0.36f),
+                        palette.secondary.copy(alpha = 0.24f),
+                        palette.background.copy(alpha = 0.96f),
                         MaterialTheme.colorScheme.background
                     )
                 )
@@ -236,15 +240,74 @@ fun NowPlayingScreen(
                             onChangeSource = { showLyricsSourceDialog = true }
                         )
                     } else {
-                        ArtworkImage(
-                            artUri = song.albumArtUri,
-                            contentDescription = song.title,
-                            cornerRadius = artCorner,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .scale(artScale)
-                                .rotate(effectiveRotation)
-                        )
+                        when (prefs.nowPlayingStyle) {
+                            NowPlayingStyle.DEFAULT -> {
+                                ArtworkImage(
+                                    artUri = song.albumArtUri,
+                                    contentDescription = song.title,
+                                    cornerRadius = artCorner,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .scale(artScale)
+                                        .rotate(effectiveRotation)
+                                )
+                            }
+                            NowPlayingStyle.BUBBLY_POP -> {
+                                Surface(
+                                    shape = RoundedCornerShape(42.dp),
+                                    color = palette.primary.copy(alpha = 0.30f),
+                                    border = BorderStroke(3.dp, palette.secondary.copy(alpha = 0.65f)),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .scale(artScale)
+                                ) {
+                                    Box(modifier = Modifier.padding(14.dp)) {
+                                        ArtworkImage(
+                                            artUri = song.albumArtUri,
+                                            contentDescription = song.title,
+                                            cornerRadius = 32.dp,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .rotate(effectiveRotation)
+                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = palette.primary,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(10.dp)
+                                        ) {
+                                            Text(
+                                                text = song.genre,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.Black,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            NowPlayingStyle.ARTISTIC_GALLERY -> {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .scale(artScale)
+                                ) {
+                                    ArtworkImage(
+                                        artUri = song.albumArtUri,
+                                        contentDescription = song.title,
+                                        cornerRadius = 4.dp,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(16.dp)
+                                            .rotate(effectiveRotation)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -331,7 +394,7 @@ fun NowPlayingScreen(
                             viewModel.playbackController.togglePlayPause()
                         },
                         shape = CircleShape,
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (prefs.nowPlayingStyle == NowPlayingStyle.BUBBLY_POP) palette.primary else MaterialTheme.colorScheme.primary),
                         modifier = Modifier.size(72.dp)
                     ) {
                         Icon(

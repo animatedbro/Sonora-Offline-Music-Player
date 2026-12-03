@@ -11,6 +11,7 @@ import com.sonora.player.data.local.entity.SongEntity
 import com.sonora.player.data.preferences.UserPreferences
 import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.NowPlayingStyle
 import com.sonora.player.data.preferences.ProgressBarStyle
 import com.sonora.player.data.preferences.UserPreferencesRepository
 import com.sonora.player.data.repository.BackupRepository
@@ -338,10 +339,11 @@ class SonoraMainViewModel @Inject constructor(
         title: String,
         artistName: String,
         albumName: String,
-        genre: String
+        genre: String,
+        albumArtUri: String? = null
     ) {
         viewModelScope.launch {
-            musicRepository.updateSongMetadata(songId, title, artistName, albumName, genre)
+            musicRepository.updateSongMetadata(songId, title, artistName, albumName, genre, albumArtUri)
             _statusMessage.value = "Updated song info"
         }
     }
@@ -397,6 +399,7 @@ class SonoraMainViewModel @Inject constructor(
 
     // Settings mutations
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { prefsRepo.setThemeMode(mode) } }
+    fun setNowPlayingStyle(style: NowPlayingStyle) { viewModelScope.launch { prefsRepo.setNowPlayingStyle(style) } }
     fun setProgressBarStyle(style: ProgressBarStyle) { viewModelScope.launch { prefsRepo.setProgressBarStyle(style) } }
     fun setArtworkCornerStyle(style: ArtworkCornerStyle) { viewModelScope.launch { prefsRepo.setArtworkCornerStyle(style) } }
     fun setArtworkMotionStyle(style: ArtworkMotionStyle) { viewModelScope.launch { prefsRepo.setArtworkMotionStyle(style) } }

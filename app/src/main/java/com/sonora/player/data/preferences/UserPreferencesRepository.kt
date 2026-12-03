@@ -34,6 +34,12 @@ enum class ArtworkCornerStyle(val label: String) {
     VINYL_CIRCLE("Vinyl")
 }
 
+enum class NowPlayingStyle(val label: String) {
+    DEFAULT("Default"),
+    BUBBLY_POP("Bubbly Art Pop"),
+    ARTISTIC_GALLERY("Artistic Aesthetic")
+}
+
 enum class ArtworkMotionStyle(val label: String) {
     BREATHING("Breathing"),
     SLOW_SPIN("Spinning"),
@@ -48,6 +54,7 @@ data class UserPreferences(
     val replayGainEnabled: Boolean = false,
     val shuffleEnabled: Boolean = false,
     val repeatMode: Int = 0,
+    val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.DEFAULT,
     val progressBarStyle: ProgressBarStyle = ProgressBarStyle.WAVY,
     val artworkCornerStyle: ArtworkCornerStyle = ArtworkCornerStyle.SOFT,
     val artworkMotionStyle: ArtworkMotionStyle = ArtworkMotionStyle.BREATHING,
@@ -76,6 +83,7 @@ class UserPreferencesRepository @Inject constructor(
         val REPLAY_GAIN = booleanPreferencesKey("replay_gain")
         val SHUFFLE_ENABLED = booleanPreferencesKey("shuffle_enabled")
         val REPEAT_MODE = intPreferencesKey("repeat_mode")
+        val NOW_PLAYING_STYLE = stringPreferencesKey("now_playing_style")
         val PROGRESS_STYLE = stringPreferencesKey("progress_bar_style")
         val ARTWORK_CORNER = stringPreferencesKey("artwork_corner_style")
         val ARTWORK_MOTION = stringPreferencesKey("artwork_motion_style")
@@ -102,6 +110,7 @@ class UserPreferencesRepository @Inject constructor(
             replayGainEnabled = prefs[Keys.REPLAY_GAIN] ?: false,
             shuffleEnabled = prefs[Keys.SHUFFLE_ENABLED] ?: false,
             repeatMode = prefs[Keys.REPEAT_MODE] ?: 0,
+            nowPlayingStyle = prefs[Keys.NOW_PLAYING_STYLE]?.let { runCatching { NowPlayingStyle.valueOf(it) }.getOrNull() } ?: NowPlayingStyle.DEFAULT,
             progressBarStyle = prefs[Keys.PROGRESS_STYLE]?.let { runCatching { ProgressBarStyle.valueOf(it) }.getOrNull() }
                 ?: ProgressBarStyle.WAVY,
             artworkCornerStyle = prefs[Keys.ARTWORK_CORNER]?.let { runCatching { ArtworkCornerStyle.valueOf(it) }.getOrNull() }
@@ -150,6 +159,10 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setRepeatMode(mode: Int) {
         context.dataStore.edit { it[Keys.REPEAT_MODE] = mode }
+    }
+
+    suspend fun setNowPlayingStyle(style: NowPlayingStyle) {
+        context.dataStore.edit { it[Keys.NOW_PLAYING_STYLE] = style.name }
     }
 
     suspend fun setProgressBarStyle(style: ProgressBarStyle) {

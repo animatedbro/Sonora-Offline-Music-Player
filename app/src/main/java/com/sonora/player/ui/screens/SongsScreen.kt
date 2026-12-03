@@ -63,7 +63,12 @@ import com.sonora.player.ui.components.AddToPlaylistDialog
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
 import androidx.compose.ui.graphics.Brush
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
+import java.io.File
 import com.sonora.player.ui.components.SongRowItem
 import com.sonora.player.ui.util.rememberArtworkPalette
 import kotlinx.coroutines.launch
@@ -303,8 +308,8 @@ fun SongsScreen(
     editTargetSong?.let { target ->
         EditSongMetadataDialog(
             song = target,
-            onSave = { title, artist, album, genre ->
-                viewModel.updateSongMetadata(target.id, title, artist, album, genre)
+            onSave = { title, artist, album, genre, artUri ->
+                viewModel.updateSongMetadata(target.id, title, artist, album, genre, artUri)
                 editTargetSong = null
             },
             onDismiss = { editTargetSong = null }
@@ -325,14 +330,32 @@ fun SongsScreen(
 @Composable
 private fun EditSongMetadataDialog(
     song: SongEntity,
-    onSave: (String, String, String, String) -> Unit,
+    onSave: (String, String, String, String, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val palette = rememberArtworkPalette(song.albumArtUri)
+    val context = LocalContext.current
     var title by remember(song.id) { mutableStateOf(song.title) }
     var artist by remember(song.id) { mutableStateOf(song.artistName) }
     var album by remember(song.id) { mutableStateOf(song.albumName) }
     var genre by remember(song.id) { mutableStateOf(song.genre) }
+    var customArtUri by remember(song.id) { mutableStateOf(song.albumArtUri) }
+
+    val artPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val dir = File(context.filesDir, "custom_art").apply { mkdirs() }
+                val dest = File(dir, "song_${song.id}_${System.currentTimeMillis()}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                customArtUri = dest.toURI().toString()
+            }
+        }
+    }
+
+    val palette = rememberArtworkPalette(customArtUri)
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -356,15 +379,20 @@ private fun EditSongMetadataDialog(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ArtworkImage(
-                        artUri = song.albumArtUri,
+                        artUri = customArtUri,
                         contentDescription = song.title,
-                        modifier = Modifier.size(56.dp),
-                        cornerRadius = 12.dp
+                        modifier = Modifier.size(64.dp),
+                        cornerRadius = 14.dp
                     )
                     Spacer(Modifier.size(12.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("Edit Track Info", style = MaterialTheme.typography.headlineMedium)
-                        Text("Saved permanently in Sonora", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        androidx.compose.material3.TextButton(
+                            onClick = { artPicker.launch(arrayOf("image/*")) },
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Text("Change artwork")
+                        }
                     }
                 }
 
@@ -406,7 +434,7 @@ private fun EditSongMetadataDialog(
                     }
                     Spacer(Modifier.size(8.dp))
                     androidx.compose.material3.Button(
-                        onClick = { onSave(title, artist, album, genre) }
+                        onClick = { onSave(title, artist, album, genre, customArtUri) }
                     ) {
                         Text("Save")
                     }

@@ -104,5 +104,6 @@ data class SongMetadataOverrideEntity(
     val artistName: String,
     val albumName: String,
     val genre: String,
+    val albumArtUri: String? = null,
     val updatedAt: Long = System.currentTimeMillis()
 )
