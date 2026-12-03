@@ -401,15 +401,85 @@ fun MiniPlayerBar(
         }
 
         NowPlayingStyle.ARTISTIC_GALLERY -> {
-            // Sharp-edged editorial museum plaque with hairline frame & serif typography
+            // Sleek editorial split-tone gallery bar with serif title & soft matte surface
             Surface(
                 modifier = modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 6.dp)
                     .clickable(onClick = onOpenNowPlaying),
-                shape = RoundedCornerShape(4.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                tonalElevation = 4.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ArtworkImage(
+                        artUri = song.albumArtUri,
+                        contentDescription = stringResource(R.string.cd_album_art),
+                        modifier = Modifier.size(44.dp),
+                        cornerRadius = 22.dp
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = FontFamily.Serif,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            song.artistName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTogglePlayPause()
+                        },
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)),
+                        color = Color.Transparent,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(R.string.cd_play_pause),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSkipNext()
+                    }) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next))
+                    }
+                }
+            }
+        }
+
+        NowPlayingStyle.JAP_RNB -> {
+            // Persona 3 Reload inspired Midnight Blue + Electric Cyan slanted shard mini-player
+            val p3Cyan = Color(0xFF1EE3CF)
+            val p3Navy = Color(0xFF071A38)
+            Surface(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .clickable(onClick = onOpenNowPlaying),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 20.dp),
+                color = p3Navy,
+                border = BorderStroke(1.5.dp, p3Cyan)
             ) {
                 Column {
                     Row(
@@ -421,49 +491,58 @@ fun MiniPlayerBar(
                         ArtworkImage(
                             artUri = song.albumArtUri,
                             contentDescription = stringResource(R.string.cd_album_art),
-                            modifier = Modifier.size(42.dp),
-                            cornerRadius = 2.dp
+                            modifier = Modifier.size(44.dp),
+                            cornerRadius = 6.dp
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                song.title,
+                                song.title.uppercase(),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                song.artistName.uppercase(),
+                                song.artistName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = p3Cyan,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTogglePlayPause()
-                        }) {
-                            Icon(
-                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = stringResource(R.string.cd_play_pause)
-                            )
+                        Surface(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTogglePlayPause()
+                            },
+                            shape = RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 2.dp, bottomStart = 2.dp),
+                            color = p3Cyan,
+                            modifier = Modifier.size(width = 44.dp, height = 36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(R.string.cd_play_pause),
+                                    tint = p3Navy
+                                )
+                            }
                         }
                         IconButton(onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSkipNext()
                         }) {
-                            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next))
+                            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), tint = p3Cyan)
                         }
                     }
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(1.5.dp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        trackColor = Color.Transparent
+                            .height(3.dp),
+                        color = p3Cyan,
+                        trackColor = Color(0xFF0E2D5C)
                     )
                 }
             }

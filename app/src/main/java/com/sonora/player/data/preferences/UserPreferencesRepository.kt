@@ -37,7 +37,8 @@ enum class ArtworkCornerStyle(val label: String) {
 enum class NowPlayingStyle(val label: String) {
     DEFAULT("Default"),
     BUBBLY_POP("Bubbly Art Pop"),
-    ARTISTIC_GALLERY("Artistic Aesthetic")
+    ARTISTIC_GALLERY("Artistic Aesthetic"),
+    JAP_RNB("Jap R&B")
 }
 
 enum class ArtworkMotionStyle(val label: String) {
