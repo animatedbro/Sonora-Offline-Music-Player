@@ -65,7 +65,17 @@ import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
 import com.sonora.player.data.preferences.HoldToBrowseStyle
 import com.sonora.player.data.preferences.NowPlayingStyle
+import com.sonora.player.data.preferences.BackgroundAtmosphere
+import com.sonora.player.data.preferences.BottomNavStyle
+import com.sonora.player.data.preferences.GridCardFrameStyle
+import com.sonora.player.data.preferences.HomeHeaderStyle
+import com.sonora.player.data.preferences.IconographyStyle
+import com.sonora.player.data.preferences.MiniPlayerArch
+import com.sonora.player.data.preferences.NowPlayingButtonStyle
 import com.sonora.player.data.preferences.ProgressBarStyle
+import com.sonora.player.data.preferences.ScreenTransitionStyle
+import com.sonora.player.data.preferences.SongRowStyle
+import com.sonora.player.data.preferences.VisualizerStyle
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.theme.AppColorScheme
 import com.sonora.player.ui.theme.AppFontStyle
@@ -98,6 +108,7 @@ fun SettingsScreen(
     var showHiddenDialog by remember { mutableStateOf(false) }
     var showGenreMergeDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showDuplicatesDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -345,6 +356,82 @@ fun SettingsScreen(
                                     )
                                 }
                             }
+                            item {
+                                BubblySettingCard {
+                                    Text("Bottom Navigation Bar Style", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        BottomNavStyle.entries.forEach { v ->
+                                            FilterChip(selected = prefs.bottomNavStyle == v, onClick = { viewModel.setBottomNavStyle(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Song List Row Art Direction", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        SongRowStyle.entries.forEach { v ->
+                                            FilterChip(selected = prefs.songRowStyle == v, onClick = { viewModel.setSongRowStyle(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Background Texture & Atmosphere", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        BackgroundAtmosphere.entries.forEach { v ->
+                                            FilterChip(selected = prefs.backgroundAtmosphere == v, onClick = { viewModel.setBackgroundAtmosphere(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Mini-Player Architecture", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MiniPlayerArch.entries.forEach { v ->
+                                            FilterChip(selected = prefs.miniPlayerArch == v, onClick = { viewModel.setMiniPlayerArch(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Album & Grid Card Frames", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        GridCardFrameStyle.entries.forEach { v ->
+                                            FilterChip(selected = prefs.gridCardFrameStyle == v, onClick = { viewModel.setGridCardFrameStyle(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                BubblySettingCard {
+                                    Text("Home Greeting & Header Banner", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        HomeHeaderStyle.entries.forEach { v ->
+                                            FilterChip(selected = prefs.homeHeaderStyle == v, onClick = { viewModel.setHomeHeaderStyle(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Visualizer Aesthetics", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        VisualizerStyle.entries.forEach { v ->
+                                            FilterChip(selected = prefs.visualizerStyle == v, onClick = { viewModel.setVisualizerStyle(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Now Playing Control Buttons", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        NowPlayingButtonStyle.entries.forEach { v ->
+                                            FilterChip(selected = prefs.nowPlayingButtonStyle == v, onClick = { viewModel.setNowPlayingButtonStyle(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Screen Transition Choreography", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ScreenTransitionStyle.entries.forEach { v ->
+                                            FilterChip(selected = prefs.screenTransitionStyle == v, onClick = { viewModel.setScreenTransitionStyle(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Iconography & Stroke Personality", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        IconographyStyle.entries.forEach { v ->
+                                            FilterChip(selected = prefs.iconographyStyle == v, onClick = { viewModel.setIconographyStyle(v) }, label = { Text(v.label) })
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -374,6 +461,24 @@ fun SettingsScreen(
                                         subtitle = "Open a 5-song card pack once a day at midnight",
                                         checked = prefs.dailyPackEnabled,
                                         onCheckedChange = { viewModel.setDailyPackEnabled(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Time-of-day mood pills on Home",
+                                        subtitle = "Show Late Night, Morning Focus, High Energy & Forgotten Gems",
+                                        checked = prefs.showMoodPillsOnHome,
+                                        onCheckedChange = { viewModel.setShowMoodPillsOnHome(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Mini-Wrapped monthly postcards",
+                                        subtitle = "Show Last Month in 15 Seconds recap card on Home",
+                                        checked = prefs.miniWrappedEnabled,
+                                        onCheckedChange = { viewModel.setMiniWrappedEnabled(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Intro Roulette mini-game",
+                                        subtitle = "Show the 4-second snippet guessing game on Home",
+                                        checked = prefs.introRouletteEnabled,
+                                        onCheckedChange = { viewModel.setIntroRouletteEnabled(it) }
                                     )
                                     SettingToggleRow(
                                         title = "Reels: start from highlight",
@@ -412,6 +517,18 @@ fun SettingsScreen(
                         ) {
                             item {
                                 BubblySettingCard {
+                                    SettingToggleRow(
+                                        title = "End-of-track sleep fade-out",
+                                        subtitle = "Smoothly fade volume out over the final 10s of sleep timer",
+                                        checked = prefs.sleepFadeOutEnabled,
+                                        onCheckedChange = { viewModel.setSleepFadeOutEnabled(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Quick A–B loop on Now Playing",
+                                        subtitle = "Mark and loop a favorite section of any track",
+                                        checked = prefs.abLoopEnabled,
+                                        onCheckedChange = { viewModel.setAbLoopEnabled(it) }
+                                    )
                                     SettingToggleRow(
                                         title = "Keep screen on in Now Playing",
                                         subtitle = "Prevent display sleep while viewing lyrics or artwork",
@@ -494,6 +611,7 @@ fun SettingsScreen(
                         ) {
                             item {
                                 BubblySettingCard {
+                                    SettingRow("Duplicate & low-bitrate finder", "Inspect duplicate or tiny audio files") { showDuplicatesDialog = true }
                                     SettingRow("Hidden songs (${hiddenSongs.size})", "Restore tracks you hid") { showHiddenDialog = true }
                                     SettingRow("Merge or rename genres", "Combine duplicate genre tags") { showGenreMergeDialog = true }
                                 }
@@ -536,6 +654,36 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showDuplicatesDialog) {
+        val flagged = remember { viewModel.findDuplicateOrTinyTracks() }
+        AlertDialog(
+            onDismissRequest = { showDuplicatesDialog = false },
+            title = { Text("Duplicate & Low-Bitrate Finder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (flagged.isEmpty()) {
+                        Text("No duplicate or tiny audio files detected.")
+                    } else {
+                        flagged.take(15).forEach { (song, reason) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(song.title, style = MaterialTheme.typography.titleMedium)
+                                    Text(reason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = { viewModel.hideSong(song.id) }) { Text("Hide") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDuplicatesDialog = false }) { Text("Done") } }
+        )
     }
 
     if (showHiddenDialog) {

@@ -85,6 +85,22 @@ data class UserPreferences(
     val confirmDestructiveActions: Boolean = true,
     val autoBackupEnabled: Boolean = true,
     val pauseOnVolumeZero: Boolean = false,
+    val sleepFadeOutEnabled: Boolean = true,
+    val abLoopEnabled: Boolean = true,
+    val showMoodPillsOnHome: Boolean = true,
+    val miniWrappedEnabled: Boolean = true,
+    val introRouletteEnabled: Boolean = true,
+    val introRouletteHighScore: Int = 0,
+    val bottomNavStyle: BottomNavStyle = BottomNavStyle.DEFAULT,
+    val songRowStyle: SongRowStyle = SongRowStyle.DEFAULT,
+    val backgroundAtmosphere: BackgroundAtmosphere = BackgroundAtmosphere.DEFAULT,
+    val miniPlayerArch: MiniPlayerArch = MiniPlayerArch.DEFAULT,
+    val gridCardFrameStyle: GridCardFrameStyle = GridCardFrameStyle.DEFAULT,
+    val homeHeaderStyle: HomeHeaderStyle = HomeHeaderStyle.DEFAULT,
+    val visualizerStyle: VisualizerStyle = VisualizerStyle.DEFAULT,
+    val nowPlayingButtonStyle: NowPlayingButtonStyle = NowPlayingButtonStyle.DEFAULT,
+    val screenTransitionStyle: ScreenTransitionStyle = ScreenTransitionStyle.DEFAULT,
+    val iconographyStyle: IconographyStyle = IconographyStyle.DEFAULT,
     val songSortOption: String = "TITLE",
     val songFilterChip: String = "ALL",
     val songsGridView: Boolean = false,
@@ -129,6 +145,22 @@ class UserPreferencesRepository @Inject constructor(
         val CONFIRM_DESTRUCTIVE = booleanPreferencesKey("confirm_destructive")
         val AUTO_BACKUP = booleanPreferencesKey("auto_backup_enabled")
         val PAUSE_VOL_ZERO = booleanPreferencesKey("pause_on_volume_zero")
+        val SLEEP_FADE_OUT = booleanPreferencesKey("sleep_fade_out_enabled")
+        val AB_LOOP_ENABLED = booleanPreferencesKey("ab_loop_enabled")
+        val SHOW_MOOD_PILLS = booleanPreferencesKey("show_mood_pills_on_home")
+        val MINI_WRAPPED_ENABLED = booleanPreferencesKey("mini_wrapped_enabled")
+        val INTRO_ROULETTE_ENABLED = booleanPreferencesKey("intro_roulette_enabled")
+        val INTRO_ROULETTE_HIGH = intPreferencesKey("intro_roulette_high_score")
+        val BOTTOM_NAV_STYLE = stringPreferencesKey("bottom_nav_style")
+        val SONG_ROW_STYLE = stringPreferencesKey("song_row_style")
+        val BG_ATMOSPHERE = stringPreferencesKey("bg_atmosphere")
+        val MINI_PLAYER_ARCH = stringPreferencesKey("mini_player_arch")
+        val GRID_CARD_FRAME = stringPreferencesKey("grid_card_frame")
+        val HOME_HEADER_STYLE = stringPreferencesKey("home_header_style")
+        val VISUALIZER_STYLE = stringPreferencesKey("visualizer_style")
+        val NP_BUTTON_STYLE = stringPreferencesKey("np_button_style")
+        val SCREEN_TRANSITION = stringPreferencesKey("screen_transition")
+        val ICONOGRAPHY_STYLE = stringPreferencesKey("iconography_style")
         val SONG_SORT = stringPreferencesKey("song_sort_option")
         val SONG_FILTER = stringPreferencesKey("song_filter_chip")
         val SONGS_GRID = booleanPreferencesKey("songs_grid_view")
@@ -177,6 +209,22 @@ class UserPreferencesRepository @Inject constructor(
             confirmDestructiveActions = prefs[Keys.CONFIRM_DESTRUCTIVE] ?: true,
             autoBackupEnabled = prefs[Keys.AUTO_BACKUP] ?: true,
             pauseOnVolumeZero = prefs[Keys.PAUSE_VOL_ZERO] ?: false,
+            sleepFadeOutEnabled = prefs[Keys.SLEEP_FADE_OUT] ?: true,
+            abLoopEnabled = prefs[Keys.AB_LOOP_ENABLED] ?: true,
+            showMoodPillsOnHome = prefs[Keys.SHOW_MOOD_PILLS] ?: true,
+            miniWrappedEnabled = prefs[Keys.MINI_WRAPPED_ENABLED] ?: true,
+            introRouletteEnabled = prefs[Keys.INTRO_ROULETTE_ENABLED] ?: true,
+            introRouletteHighScore = prefs[Keys.INTRO_ROULETTE_HIGH] ?: 0,
+            bottomNavStyle = prefs[Keys.BOTTOM_NAV_STYLE]?.let { runCatching { BottomNavStyle.valueOf(it) }.getOrNull() } ?: BottomNavStyle.DEFAULT,
+            songRowStyle = prefs[Keys.SONG_ROW_STYLE]?.let { runCatching { SongRowStyle.valueOf(it) }.getOrNull() } ?: SongRowStyle.DEFAULT,
+            backgroundAtmosphere = prefs[Keys.BG_ATMOSPHERE]?.let { runCatching { BackgroundAtmosphere.valueOf(it) }.getOrNull() } ?: BackgroundAtmosphere.DEFAULT,
+            miniPlayerArch = prefs[Keys.MINI_PLAYER_ARCH]?.let { runCatching { MiniPlayerArch.valueOf(it) }.getOrNull() } ?: MiniPlayerArch.DEFAULT,
+            gridCardFrameStyle = prefs[Keys.GRID_CARD_FRAME]?.let { runCatching { GridCardFrameStyle.valueOf(it) }.getOrNull() } ?: GridCardFrameStyle.DEFAULT,
+            homeHeaderStyle = prefs[Keys.HOME_HEADER_STYLE]?.let { runCatching { HomeHeaderStyle.valueOf(it) }.getOrNull() } ?: HomeHeaderStyle.DEFAULT,
+            visualizerStyle = prefs[Keys.VISUALIZER_STYLE]?.let { runCatching { VisualizerStyle.valueOf(it) }.getOrNull() } ?: VisualizerStyle.DEFAULT,
+            nowPlayingButtonStyle = prefs[Keys.NP_BUTTON_STYLE]?.let { runCatching { NowPlayingButtonStyle.valueOf(it) }.getOrNull() } ?: NowPlayingButtonStyle.DEFAULT,
+            screenTransitionStyle = prefs[Keys.SCREEN_TRANSITION]?.let { runCatching { ScreenTransitionStyle.valueOf(it) }.getOrNull() } ?: ScreenTransitionStyle.DEFAULT,
+            iconographyStyle = prefs[Keys.ICONOGRAPHY_STYLE]?.let { runCatching { IconographyStyle.valueOf(it) }.getOrNull() } ?: IconographyStyle.DEFAULT,
             songSortOption = prefs[Keys.SONG_SORT] ?: "TITLE",
             songFilterChip = prefs[Keys.SONG_FILTER] ?: "ALL",
             songsGridView = prefs[Keys.SONGS_GRID] ?: false,
@@ -274,6 +322,29 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setShowGenreTags(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_GENRE_TAGS] = enabled } }
     suspend fun setConfirmDestructiveActions(enabled: Boolean) { context.dataStore.edit { it[Keys.CONFIRM_DESTRUCTIVE] = enabled } }
     suspend fun setAutoBackupEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.AUTO_BACKUP] = enabled } }
+    suspend fun setSleepFadeOutEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.SLEEP_FADE_OUT] = enabled } }
+    suspend fun setAbLoopEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.AB_LOOP_ENABLED] = enabled } }
+    suspend fun setShowMoodPillsOnHome(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_MOOD_PILLS] = enabled } }
+    suspend fun setMiniWrappedEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.MINI_WRAPPED_ENABLED] = enabled } }
+    suspend fun setIntroRouletteEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.INTRO_ROULETTE_ENABLED] = enabled } }
+    suspend fun updateIntroRouletteHighScore(score: Int) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.INTRO_ROULETTE_HIGH] ?: 0
+            if (score > current) prefs[Keys.INTRO_ROULETTE_HIGH] = score
+        }
+    }
+
+    suspend fun setBottomNavStyle(v: BottomNavStyle) { context.dataStore.edit { it[Keys.BOTTOM_NAV_STYLE] = v.name } }
+    suspend fun setSongRowStyle(v: SongRowStyle) { context.dataStore.edit { it[Keys.SONG_ROW_STYLE] = v.name } }
+    suspend fun setBackgroundAtmosphere(v: BackgroundAtmosphere) { context.dataStore.edit { it[Keys.BG_ATMOSPHERE] = v.name } }
+    suspend fun setMiniPlayerArch(v: MiniPlayerArch) { context.dataStore.edit { it[Keys.MINI_PLAYER_ARCH] = v.name } }
+    suspend fun setGridCardFrameStyle(v: GridCardFrameStyle) { context.dataStore.edit { it[Keys.GRID_CARD_FRAME] = v.name } }
+    suspend fun setHomeHeaderStyle(v: HomeHeaderStyle) { context.dataStore.edit { it[Keys.HOME_HEADER_STYLE] = v.name } }
+    suspend fun setVisualizerStyle(v: VisualizerStyle) { context.dataStore.edit { it[Keys.VISUALIZER_STYLE] = v.name } }
+    suspend fun setNowPlayingButtonStyle(v: NowPlayingButtonStyle) { context.dataStore.edit { it[Keys.NP_BUTTON_STYLE] = v.name } }
+    suspend fun setScreenTransitionStyle(v: ScreenTransitionStyle) { context.dataStore.edit { it[Keys.SCREEN_TRANSITION] = v.name } }
+    suspend fun setIconographyStyle(v: IconographyStyle) { context.dataStore.edit { it[Keys.ICONOGRAPHY_STYLE] = v.name } }
+
     suspend fun setPauseOnVolumeZero(enabled: Boolean) { context.dataStore.edit { it[Keys.PAUSE_VOL_ZERO] = enabled } }
 
     suspend fun setShowTrackDuration(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_TRACK_DURATION] = enabled } }

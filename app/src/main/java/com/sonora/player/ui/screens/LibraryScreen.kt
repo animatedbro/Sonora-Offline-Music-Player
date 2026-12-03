@@ -102,6 +102,7 @@ import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
 import com.sonora.player.ui.components.SongRowItem
+import com.sonora.player.ui.components.StyledGridCardFrame
 
 private val playlistGradients = listOf(
     listOf(Color(0xFFFF8A73), Color(0xFF9B8CFF)),
@@ -128,6 +129,7 @@ fun LibraryScreen(
     val playlists by viewModel.playlists.collectAsState()
     val likedSongs by viewModel.likedSongs.collectAsState()
     val albums by viewModel.albums.collectAsState()
+    val prefs by viewModel.preferences.collectAsState()
     val artists by viewModel.artists.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
     val haptic = LocalHapticFeedback.current
@@ -303,37 +305,21 @@ fun LibraryScreen(
                     ) {
                         items(sortedAlbums, key = { it.id }) { album ->
                             val albumSongs by viewModel.observeSongsByAlbum(album.id).collectAsState(initial = emptyList())
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (albumSongs.isNotEmpty()) {
-                                                viewModel.playbackController.playSongs(albumSongs, 0, PlaybackSource.QUEUE)
-                                            }
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onOpenAlbum(album.id)
-                                        }
-                                    )
-                            ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    ArtworkImage(
-                                        artUri = album.artUri,
-                                        contentDescription = album.title,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(1f),
-                                        cornerRadius = 12.dp
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(album.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${album.artistName} · ${album.songCount}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            StyledGridCardFrame(
+                                artUri = album.artUri,
+                                title = album.title,
+                                subtitle = "${album.artistName} · ${album.songCount}",
+                                frameStyle = prefs.gridCardFrameStyle,
+                                onClick = {
+                                    if (albumSongs.isNotEmpty()) {
+                                        viewModel.playbackController.playSongs(albumSongs, 0, PlaybackSource.QUEUE)
+                                    }
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onOpenAlbum(album.id)
                                 }
-                            }
+                            )
                         }
                     }
                     AlphabetFastScroller(
@@ -514,6 +500,7 @@ fun AlbumDetailScreen(
 ) {
     val prefs by viewModel.preferences.collectAsState()
     val albums by viewModel.albums.collectAsState()
+    val prefs by viewModel.preferences.collectAsState()
     val album = albums.firstOrNull { it.id == albumId }
     val songs by viewModel.observeSongsByAlbum(albumId).collectAsState(initial = emptyList())
     val likedIds by viewModel.likedSongIds.collectAsState()

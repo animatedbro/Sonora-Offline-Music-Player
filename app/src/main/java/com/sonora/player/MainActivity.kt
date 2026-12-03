@@ -31,6 +31,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.components.BackgroundAtmosphereOverlay
 import com.sonora.player.ui.navigation.SonoraAppScaffold
 import com.sonora.player.ui.screens.OnboardingScreen
 import com.sonora.player.ui.theme.SonoraTheme
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
                         .background(MaterialTheme.colorScheme.background)
                         .displayCutoutPadding()
                 ) {
+                    BackgroundAtmosphereOverlay(atmosphere = prefs.backgroundAtmosphere)
                     if (!hasPermission) {
                         OnboardingScreen(
                             onPermissionGranted = {

@@ -72,6 +72,7 @@ import java.io.File
 import com.sonora.player.ui.components.AlphabetFastScroller
 import com.sonora.player.ui.components.EditSongMetadataDialog
 import com.sonora.player.ui.components.SongRowItem
+import com.sonora.player.ui.components.StyledGridCardFrame
 import com.sonora.player.ui.util.rememberArtworkPalette
 import kotlinx.coroutines.launch
 
@@ -209,25 +210,13 @@ fun SongsScreen(
                 modifier = Modifier.weight(1f)
             ) {
                 itemsIndexed(filteredAndSorted, key = { _, s -> s.id }) { idx, song ->
-                    Surface(
-                        onClick = { viewModel.playbackController.playSongs(filteredAndSorted, idx, PlaybackSource.QUEUE) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            ArtworkImage(
-                                artUri = song.albumArtUri,
-                                contentDescription = song.title,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f),
-                                cornerRadius = 12.dp
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(song.artistName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    StyledGridCardFrame(
+                        artUri = song.albumArtUri,
+                        title = song.title,
+                        subtitle = song.artistName,
+                        frameStyle = prefs.gridCardFrameStyle,
+                        onClick = { viewModel.playbackController.playSongs(filteredAndSorted, idx, PlaybackSource.QUEUE) }
+                    )
                 }
             }
         } else {
@@ -255,6 +244,10 @@ fun SongsScreen(
                             onAddToPlaylist = { playlistTargetSong = song },
                             onHideSong = { viewModel.hideSong(song.id) },
                             onEditSong = { editTargetSong = song },
+                            songRowStyle = prefs.songRowStyle,
+                            trackIndex = idx,
+                            showArtwork = prefs.showRowArtwork,
+                            showDuration = prefs.showTrackDuration,
                             modifier = Modifier
                                 .background(
                                     if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)

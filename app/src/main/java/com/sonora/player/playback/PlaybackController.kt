@@ -41,7 +41,10 @@ data class PlaybackUiState(
     val shuffleEnabled: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val playbackSpeed: Float = 1.0f,
-    val sleepTimerRemainingSec: Int? = null
+    val sleepTimerRemainingSec: Int? = null,
+    val abLoopPointA: Long? = null,
+    val abLoopPointB: Long? = null,
+    val abLoopActive: Boolean = false
 )
 
 @Singleton
@@ -154,9 +157,16 @@ class PlaybackController @Inject constructor(
             while (true) {
                 val c = mediaController
                 if (c != null && c.isPlaying) {
+                    val pos = c.currentPosition.coerceAtLeast(0L)
+                    val curState = _state.value
+                    if (curState.abLoopActive && curState.abLoopPointA != null && curState.abLoopPointB != null) {
+                        if (pos >= curState.abLoopPointB) {
+                            c.seekTo(curState.abLoopPointA)
+                        }
+                    }
                     _state.update {
                         it.copy(
-                            positionMs = c.currentPosition.coerceAtLeast(0L),
+                            positionMs = pos,
                             durationMs = it.currentSong?.durationMs ?: c.duration.coerceAtLeast(0L)
                         )
                     }
@@ -294,20 +304,44 @@ class PlaybackController @Inject constructor(
 
     fun setSleepTimer(minutes: Int?) {
         sleepTimerJob?.cancel()
+        mediaController?.volume = 1.0f
         if (minutes == null || minutes <= 0) {
             _state.update { it.copy(sleepTimerRemainingSec = null) }
             return
         }
         sleepTimerJob = scope.launch {
             var remaining = minutes * 60
+            val fadeEnabled = prefs.getSnapshot().sleepFadeOutEnabled
             while (remaining > 0) {
                 _state.update { it.copy(sleepTimerRemainingSec = remaining) }
+                if (fadeEnabled && remaining <= 10) {
+                    mediaController?.volume = (remaining / 10f).coerceIn(0.05f, 1.0f)
+                }
                 delay(1000L)
                 remaining--
             }
             _state.update { it.copy(sleepTimerRemainingSec = null) }
             mediaController?.pause()
+            mediaController?.volume = 1.0f
         }
+    }
+
+    fun setAbPointA() {
+        val pos = mediaController?.currentPosition?.coerceAtLeast(0L) ?: return
+        _state.update { it.copy(abLoopPointA = pos) }
+    }
+
+    fun setAbPointB() {
+        val pos = mediaController?.currentPosition?.coerceAtLeast(0L) ?: return
+        _state.update {
+            val a = it.abLoopPointA ?: 0L
+            val validB = if (pos > a + 500L) pos else a + 2000L
+            it.copy(abLoopPointA = a, abLoopPointB = validB, abLoopActive = true)
+        }
+    }
+
+    fun clearAbLoop() {
+        _state.update { it.copy(abLoopPointA = null, abLoopPointB = null, abLoopActive = false) }
     }
 
     fun getEqualizerState(): EqualizerState = audioEffectsManager.getEqualizerState()

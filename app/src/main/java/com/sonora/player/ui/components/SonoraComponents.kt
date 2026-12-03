@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -86,7 +87,11 @@ import com.sonora.player.data.local.entity.SongEntity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.sonora.player.data.preferences.MiniPlayerArch
 import com.sonora.player.data.preferences.NowPlayingStyle
+import com.sonora.player.data.preferences.SongRowStyle
+import com.sonora.player.data.preferences.VisualizerStyle
+import androidx.compose.ui.text.font.FontStyle
 import com.sonora.player.playback.PlaybackUiState
 import com.sonora.player.ui.util.rememberArtworkPalette
 import com.sonora.player.ui.util.ShareHelper
@@ -126,36 +131,16 @@ fun AnimatedWaveformBars(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     barColor: Color = MaterialTheme.colorScheme.primary,
-    barCount: Int = 5
+    barCount: Int = 5,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.DEFAULT
 ) {
-    val transition = rememberInfiniteTransition(label = "waveform")
-    val phases = List(barCount) { idx ->
-        transition.animateFloat(
-            initialValue = 0.2f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 420 + idx * 110, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "bar_$idx"
-        )
-    }
-
-    Canvas(modifier = modifier) {
-        val barWidth = size.width / (barCount * 2f - 1f)
-        for (i in 0 until barCount) {
-            val hFraction = if (isPlaying) phases[i].value else 0.25f
-            val barH = size.height * hFraction
-            val x = i * barWidth * 2f
-            val y = (size.height - barH) / 2f
-            drawRoundRect(
-                color = barColor,
-                topLeft = Offset(x, y),
-                size = Size(barWidth, barH),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
-            )
-        }
-    }
+    SonoraStyledVisualizer(
+        isPlaying = isPlaying,
+        style = visualizerStyle,
+        barColor = barColor,
+        barCount = barCount,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -269,6 +254,8 @@ fun MiniPlayerBar(
     onOpenNowPlaying: () -> Unit,
     nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.DEFAULT,
     progressBarStyle: ProgressBarStyle = ProgressBarStyle.NORMAL,
+    miniPlayerArch: MiniPlayerArch = MiniPlayerArch.DEFAULT,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.DEFAULT,
     modifier: Modifier = Modifier
 ) {
     val song = playbackState.currentSong ?: return
@@ -277,6 +264,76 @@ fun MiniPlayerBar(
     val progress = if (playbackState.durationMs > 0) {
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
+
+    if (miniPlayerArch != MiniPlayerArch.DEFAULT) {
+        when (miniPlayerArch) {
+            MiniPlayerArch.FLOATING_VINYL_COIN -> {
+                val spinTrans = rememberInfiniteTransition(label = "coinSpin")
+                val coinAngle by spinTrans.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart), label = "coinA")
+                Row(
+                    modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Surface(
+                        onClick = onOpenNowPlaying,
+                        shape = CircleShape,
+                        color = palette.primary.copy(alpha = 0.24f),
+                        border = BorderStroke(2.dp, palette.primary)
+                    ) {
+                        Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ArtworkImage(song.albumArtUri, song.title, modifier = Modifier.size(40.dp).rotate(if (playbackState.isPlaying) coinAngle else 0f), cornerRadius = 20.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(140.dp))
+                            IconButton(onClick = { onTogglePlayPause() }) {
+                                Icon(if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null)
+                            }
+                        }
+                    }
+                }
+                return
+            }
+            MiniPlayerArch.TAPE_DECK -> {
+                val reelTrans = rememberInfiniteTransition(label = "reelSpin")
+                val reelAngle by reelTrans.animateFloat(0f, 360f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "reelA")
+                Surface(
+                    onClick = onOpenNowPlaying,
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)),
+                    modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row { Text("◉", color = MaterialTheme.colorScheme.primary, modifier = Modifier.rotate(if (playbackState.isPlaying) reelAngle else 0f)); Spacer(Modifier.width(4.dp)); Text("◉", color = MaterialTheme.colorScheme.secondary, modifier = Modifier.rotate(if (playbackState.isPlaying) reelAngle else 0f)) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(song.title, style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${ShareHelper.formatDuration(playbackState.positionMs)} / ${ShareHelper.formatDuration(playbackState.durationMs)}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+                        }
+                        IconButton(onClick = onTogglePlayPause) { Icon(if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null) }
+                        IconButton(onClick = onSkipNext) { Icon(Icons.Rounded.SkipNext, contentDescription = null) }
+                    }
+                }
+                return
+            }
+            MiniPlayerArch.MINIMAL_LYRIC_TICKER -> {
+                Surface(
+                    onClick = onOpenNowPlaying,
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ArtworkImage(song.albumArtUri, song.title, modifier = Modifier.size(34.dp), cornerRadius = 8.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text("♪ ${song.title} — ${song.artistName}", style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        IconButton(onClick = onTogglePlayPause) { Icon(if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null) }
+                    }
+                }
+                return
+            }
+            else -> Unit
+        }
+    }
 
     when (nowPlayingStyle) {
         NowPlayingStyle.DEFAULT -> {
@@ -385,6 +442,7 @@ fun MiniPlayerBar(
                         isPlaying = playbackState.isPlaying,
                         barColor = palette.primary,
                         barCount = 5,
+                        visualizerStyle = visualizerStyle,
                         modifier = Modifier
                             .size(width = 26.dp, height = 18.dp)
                             .padding(end = 8.dp)
@@ -577,67 +635,128 @@ fun SongRowItem(
     onAddToPlaylist: () -> Unit,
     onHideSong: () -> Unit,
     onEditSong: (() -> Unit)? = null,
+    songRowStyle: SongRowStyle = SongRowStyle.DEFAULT,
+    trackIndex: Int = 0,
+    showArtwork: Boolean = true,
+    showDuration: Boolean = true,
     modifier: Modifier = Modifier,
     trailingExtra: (@Composable () -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val primary = MaterialTheme.colorScheme.primary
+    val durationSuffix = if (showDuration) " · ${ShareHelper.formatDuration(song.durationMs)}" else ""
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ArtworkImage(
-            artUri = song.albumArtUri,
-            contentDescription = song.title,
-            modifier = Modifier.size(52.dp),
-            cornerRadius = 12.dp
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isPlayingCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "${song.artistName} · ${ShareHelper.formatDuration(song.durationMs)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        trailingExtra?.invoke()
-        IconButton(onClick = onToggleLike) {
-            Icon(
-                imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = stringResource(R.string.cd_like),
-                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Box {
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "More options",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val rowContent: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            when (songRowStyle) {
+                SongRowStyle.NEWSPAPER_ZINE -> {
+                    Text(
+                        text = "%02d".format(trackIndex + 1),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontFamily = FontFamily.Serif,
+                        color = if (isPlayingCurrent) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.width(42.dp)
+                    )
+                }
+                SongRowStyle.VINYL_SLEEVE_STRIP -> {
+                    if (showArtwork) {
+                        ArtworkImage(
+                            artUri = song.albumArtUri,
+                            contentDescription = song.title,
+                            modifier = Modifier.size(50.dp),
+                            cornerRadius = 25.dp
+                        )
+                        Spacer(Modifier.width(14.dp))
+                    }
+                }
+                SongRowStyle.SLANTED_ARCADE -> {
+                    Box(
+                        modifier = Modifier
+                            .width(5.dp)
+                            .height(42.dp)
+                            .background(if (isPlayingCurrent) primary else MaterialTheme.colorScheme.secondary)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    if (showArtwork) {
+                        ArtworkImage(song.albumArtUri, song.title, modifier = Modifier.size(46.dp), cornerRadius = 6.dp)
+                        Spacer(Modifier.width(12.dp))
+                    }
+                }
+                else -> {
+                    if (showArtwork) {
+                        ArtworkImage(
+                            artUri = song.albumArtUri,
+                            contentDescription = song.title,
+                            modifier = Modifier.size(52.dp),
+                            cornerRadius = 12.dp
+                        )
+                        Spacer(Modifier.width(14.dp))
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (songRowStyle == SongRowStyle.SLANTED_ARCADE) song.title.uppercase() else song.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (songRowStyle == SongRowStyle.NEWSPAPER_ZINE || songRowStyle == SongRowStyle.SLANTED_ARCADE) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isPlayingCurrent) primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${song.artistName}$durationSuffix",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = if (songRowStyle == SongRowStyle.NEWSPAPER_ZINE) FontStyle.Italic else FontStyle.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                DropdownMenuItem(text = { Text("Play next") }, onClick = { menuExpanded = false; onPlayNext() })
-                DropdownMenuItem(text = { Text("Add to queue") }, onClick = { menuExpanded = false; onAddToQueue() })
-                DropdownMenuItem(text = { Text("Add to playlist") }, onClick = { menuExpanded = false; onAddToPlaylist() })
-                if (onEditSong != null) {
-                    DropdownMenuItem(text = { Text("Edit info") }, onClick = { menuExpanded = false; onEditSong() })
-                }
-                DropdownMenuItem(text = { Text("Hide song") }, onClick = { menuExpanded = false; onHideSong() })
+            trailingExtra?.invoke()
+            IconButton(onClick = onToggleLike) {
+                Icon(
+                    imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = stringResource(R.string.cd_like),
+                    tint = if (isLiked) primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Play next") }, onClick = { menuExpanded = false; onPlayNext() })
+                    DropdownMenuItem(text = { Text("Add to queue") }, onClick = { menuExpanded = false; onAddToQueue() })
+                    DropdownMenuItem(text = { Text("Add to playlist") }, onClick = { menuExpanded = false; onAddToPlaylist() })
+                    if (onEditSong != null) {
+                        DropdownMenuItem(text = { Text("Edit info") }, onClick = { menuExpanded = false; onEditSong() })
+                    }
+                    DropdownMenuItem(text = { Text("Hide song") }, onClick = { menuExpanded = false; onHideSong() })
+                }
+            }
+        }
+    }
+
+    if (songRowStyle == SongRowStyle.POP_STICKER_CARDS) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+            border = BorderStroke(1.dp, if (isPlayingCurrent) primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            rowContent()
+        }
+    } else {
+        Box(modifier = modifier) {
+            rowContent()
         }
     }
 }

@@ -13,7 +13,17 @@ import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
 import com.sonora.player.data.preferences.HoldToBrowseStyle
 import com.sonora.player.data.preferences.NowPlayingStyle
+import com.sonora.player.data.preferences.BackgroundAtmosphere
+import com.sonora.player.data.preferences.BottomNavStyle
+import com.sonora.player.data.preferences.GridCardFrameStyle
+import com.sonora.player.data.preferences.HomeHeaderStyle
+import com.sonora.player.data.preferences.IconographyStyle
+import com.sonora.player.data.preferences.MiniPlayerArch
+import com.sonora.player.data.preferences.NowPlayingButtonStyle
 import com.sonora.player.data.preferences.ProgressBarStyle
+import com.sonora.player.data.preferences.ScreenTransitionStyle
+import com.sonora.player.data.preferences.SongRowStyle
+import com.sonora.player.data.preferences.VisualizerStyle
 import com.sonora.player.data.preferences.UserPreferencesRepository
 import com.sonora.player.data.repository.BackupRepository
 import com.sonora.player.data.repository.DailyFiveItem
@@ -461,6 +471,53 @@ class SonoraMainViewModel @Inject constructor(
     fun setConfirmDestructiveActions(enabled: Boolean) { viewModelScope.launch { prefsRepo.setConfirmDestructiveActions(enabled) } }
     fun setAutoBackupEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAutoBackupEnabled(enabled) } }
     fun setPauseOnVolumeZero(enabled: Boolean) { viewModelScope.launch { prefsRepo.setPauseOnVolumeZero(enabled) } }
+    fun setSleepFadeOutEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setSleepFadeOutEnabled(enabled) } }
+    fun setAbLoopEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAbLoopEnabled(enabled) } }
+    fun setShowMoodPillsOnHome(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowMoodPillsOnHome(enabled) } }
+    fun setMiniWrappedEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setMiniWrappedEnabled(enabled) } }
+    fun setIntroRouletteEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setIntroRouletteEnabled(enabled) } }
+    fun setBottomNavStyle(v: BottomNavStyle) { viewModelScope.launch { prefsRepo.setBottomNavStyle(v) } }
+    fun setSongRowStyle(v: SongRowStyle) { viewModelScope.launch { prefsRepo.setSongRowStyle(v) } }
+    fun setBackgroundAtmosphere(v: BackgroundAtmosphere) { viewModelScope.launch { prefsRepo.setBackgroundAtmosphere(v) } }
+    fun setMiniPlayerArch(v: MiniPlayerArch) { viewModelScope.launch { prefsRepo.setMiniPlayerArch(v) } }
+    fun setGridCardFrameStyle(v: GridCardFrameStyle) { viewModelScope.launch { prefsRepo.setGridCardFrameStyle(v) } }
+    fun setHomeHeaderStyle(v: HomeHeaderStyle) { viewModelScope.launch { prefsRepo.setHomeHeaderStyle(v) } }
+    fun setVisualizerStyle(v: VisualizerStyle) { viewModelScope.launch { prefsRepo.setVisualizerStyle(v) } }
+    fun setNowPlayingButtonStyle(v: NowPlayingButtonStyle) { viewModelScope.launch { prefsRepo.setNowPlayingButtonStyle(v) } }
+    fun setScreenTransitionStyle(v: ScreenTransitionStyle) { viewModelScope.launch { prefsRepo.setScreenTransitionStyle(v) } }
+    fun setIconographyStyle(v: IconographyStyle) { viewModelScope.launch { prefsRepo.setIconographyStyle(v) } }
+    fun submitIntroRouletteScore(score: Int) { viewModelScope.launch { prefsRepo.updateIntroRouletteHighScore(score) } }
+
+    fun playMoodMix(mood: String) {
+        val songs = allSongs.value
+        if (songs.isEmpty()) return
+        val counts = playCounts.value
+        val mix = when (mood) {
+            "Late Night" -> songs.sortedByDescending { if (it.genre.contains("R&B", true) || it.genre.contains("Lo-Fi", true) || it.genre.contains("Ambient", true)) 2 else 1 }.shuffled()
+            "Morning Focus" -> songs.sortedBy { it.durationMs }.shuffled()
+            "High Energy" -> songs.sortedByDescending { counts[it.id] ?: 0 }
+            "Forgotten Gems" -> songs.filter { (counts[it.id] ?: 0) <= 1 }.ifEmpty { songs }.shuffled()
+            else -> songs.shuffled()
+        }.take(20)
+        playbackController.playSongs(mix, 0, PlaybackSource.QUEUE)
+    }
+
+    fun findDuplicateOrTinyTracks(): List<Pair<SongEntity, String>> {
+        val songs = allSongs.value
+        val flagged = mutableListOf<Pair<SongEntity, String>>()
+        val seenKeys = mutableSetOf<String>()
+        songs.forEach { s ->
+            val key = "${s.title.trim().lowercase()}|${s.artistName.trim().lowercase()}"
+            if (!seenKeys.add(key)) {
+                flagged.add(s to "Possible duplicate track")
+            } else if (s.sizeBytes in 1L..750_000L) {
+                flagged.add(s to "Low file size (${s.sizeBytes / 1024} KB)")
+            } else if (s.durationMs in 1L..35_000L) {
+                flagged.add(s to "Very short clip (${s.durationMs / 1000}s)")
+            }
+        }
+        return flagged
+    }
     fun setMinDurationSec(sec: Int) { viewModelScope.launch { prefsRepo.setMinDurationSec(sec) } }
     fun setReelsStartFromHighlight(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsStartFromHighlight(enabled) } }
     fun setCrossfadeSec(sec: Int) { viewModelScope.launch { prefsRepo.setCrossfadeSec(sec) } }

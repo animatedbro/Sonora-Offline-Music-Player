@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.RepeatOn
 import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -108,6 +109,8 @@ import com.sonora.player.R
 import com.sonora.player.data.local.entity.SongEntity
 import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.IconographyStyle
+import com.sonora.player.data.preferences.NowPlayingButtonStyle
 import com.sonora.player.data.preferences.NowPlayingStyle
 import com.sonora.player.data.preferences.UserPreferences
 import com.sonora.player.domain.lyrics.LrcLine
@@ -143,6 +146,7 @@ fun NowPlayingScreen(
     var showEqSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
+    var showAbLoopDialog by remember { mutableStateOf(false) }
     var showLyricsSourceDialog by remember { mutableStateOf(false) }
     var showTypeLrcDialog by remember { mutableStateOf(false) }
     var lyricsEnabled by remember { mutableStateOf(false) }
@@ -556,6 +560,50 @@ fun NowPlayingScreen(
         }
     }
 
+    if (prefs.abLoopEnabled && !showImmersiveLyrics) {
+        Surface(
+            onClick = { showAbLoopDialog = true },
+            shape = CircleShape,
+            color = if (state.abLoopActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 64.dp, end = 20.dp)
+        ) {
+            Text(
+                text = if (state.abLoopActive) "A–B ON" else "A–B",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (state.abLoopActive) Color.Black else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+    }
+
+    if (showAbLoopDialog) {
+        AlertDialog(
+            onDismissRequest = { showAbLoopDialog = false },
+            title = { Text("Quick A–B Loop") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "A: ${state.abLoopPointA?.let { ShareHelper.formatDuration(it) } ?: "Not set"}  ·  B: ${state.abLoopPointB?.let { ShareHelper.formatDuration(it) } ?: "Not set"}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    TextButton(onClick = { viewModel.playbackController.setAbPointA() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Set Point A (${ShareHelper.formatDuration(state.positionMs)})")
+                    }
+                    TextButton(onClick = { viewModel.playbackController.setAbPointB(); showAbLoopDialog = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Set Point B & Start Loop (${ShareHelper.formatDuration(state.positionMs)})")
+                    }
+                    TextButton(onClick = { viewModel.playbackController.clearAbLoop(); showAbLoopDialog = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Clear A–B Loop", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAbLoopDialog = false }) { Text("Done") } }
+        )
+    }
+
     if (showSleepSheet) {
         ModalBottomSheet(onDismissRequest = { showSleepSheet = false }) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -728,13 +776,68 @@ private fun DefaultNowPlayingLayout(
             IconButton(onClick = onPrev) {
                 Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.cd_previous), modifier = Modifier.size(34.dp))
             }
-            FilledIconButton(
-                onClick = onTogglePlayPause,
-                shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier.size(72.dp)
-            ) {
-                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.cd_play_pause), tint = Color.Black, modifier = Modifier.size(38.dp))
+            val playBtnScale by animateFloatAsState(if (state.isPlaying) 1.06f else 0.96f, label = "playBtnScale")
+            Box(modifier = Modifier.scale(playBtnScale)) {
+            when (prefs.nowPlayingButtonStyle) {
+                NowPlayingButtonStyle.CHUNKY_SQUIRCLE_DOCK -> {
+                    Surface(
+                        onClick = onTogglePlayPause,
+                        shape = RoundedCornerShape(24.dp),
+                        color = palette.primary,
+                        modifier = Modifier.size(width = 84.dp, height = 64.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.cd_play_pause), tint = Color.Black, modifier = Modifier.size(36.dp))
+                        }
+                    }
+                }
+                NowPlayingButtonStyle.ARCHITECTURAL_OUTLINED -> {
+                    OutlinedIconButton(
+                        onClick = onTogglePlayPause,
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
+                        modifier = Modifier.size(68.dp)
+                    ) {
+                        Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.cd_play_pause), modifier = Modifier.size(34.dp))
+                    }
+                }
+                NowPlayingButtonStyle.SKEWED_ACTION_SHARDS -> {
+                    Surface(
+                        onClick = onTogglePlayPause,
+                        shape = skewedParallelogram(22f),
+                        color = palette.primary,
+                        modifier = Modifier.size(width = 86.dp, height = 58.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.cd_play_pause), tint = Color.Black, modifier = Modifier.size(34.dp))
+                        }
+                    }
+                }
+                NowPlayingButtonStyle.HARDWARE_TACTILE_KNOBS -> {
+                    Surface(
+                        onClick = onTogglePlayPause,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)),
+                        tonalElevation = 12.dp,
+                        modifier = Modifier.size(76.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.cd_play_pause), tint = palette.primary, modifier = Modifier.size(36.dp))
+                        }
+                    }
+                }
+                else -> {
+                    FilledIconButton(
+                        onClick = onTogglePlayPause,
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.size(72.dp)
+                    ) {
+                        Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.cd_play_pause), tint = Color.Black, modifier = Modifier.size(38.dp))
+                    }
+                }
+            }
             }
             IconButton(onClick = onNext) {
                 Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), modifier = Modifier.size(34.dp))
@@ -746,11 +849,20 @@ private fun DefaultNowPlayingLayout(
 
         Spacer(Modifier.height(14.dp))
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            IconButton(onClick = onOpenSleep) { Icon(Icons.Rounded.NightlightRound, contentDescription = "Sleep timer", tint = if (state.sleepTimerRemainingSec != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
-            IconButton(onClick = onOpenSpeed) { Icon(Icons.Rounded.Speed, contentDescription = "Playback speed") }
-            IconButton(onClick = onOpenEq) { Icon(Icons.Rounded.Equalizer, contentDescription = "Equalizer") }
-            IconButton(onClick = onLyricsClick) { Icon(Icons.Rounded.Lyrics, contentDescription = "Lyrics", tint = if (lyricsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (prefs.iconographyStyle == IconographyStyle.MINIMAL_TEXT_ONLY) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton(onClick = onOpenSleep) { Text("TIMER", style = MaterialTheme.typography.labelSmall) }
+                TextButton(onClick = onOpenSpeed) { Text("${state.playbackSpeed}X", style = MaterialTheme.typography.labelSmall) }
+                TextButton(onClick = onOpenEq) { Text("EQ", style = MaterialTheme.typography.labelSmall) }
+                TextButton(onClick = onLyricsClick) { Text("LYRICS", style = MaterialTheme.typography.labelSmall) }
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                IconButton(onClick = onOpenSleep) { Icon(Icons.Rounded.NightlightRound, contentDescription = "Sleep timer", tint = if (state.sleepTimerRemainingSec != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                IconButton(onClick = onOpenSpeed) { Icon(Icons.Rounded.Speed, contentDescription = "Playback speed") }
+                IconButton(onClick = onOpenEq) { Icon(Icons.Rounded.Equalizer, contentDescription = "Equalizer") }
+                IconButton(onClick = onLyricsClick) { Icon(Icons.Rounded.Lyrics, contentDescription = "Lyrics", tint = if (lyricsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
         }
         Spacer(Modifier.weight(0.4f))
     }

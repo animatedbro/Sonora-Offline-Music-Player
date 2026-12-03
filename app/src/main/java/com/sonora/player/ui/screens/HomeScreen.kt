@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,6 +64,10 @@ import androidx.compose.ui.unit.dp
 import com.sonora.player.R
 import com.sonora.player.data.local.entity.PlaybackSource
 import com.sonora.player.data.local.entity.SongEntity
+import com.sonora.player.data.preferences.HomeHeaderStyle
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
@@ -78,7 +83,9 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenWrapped: () -> Unit,
     onOpenDailyPack: () -> Unit,
-    onOpenAlbum: (Long) -> Unit
+    onOpenAlbum: (Long) -> Unit,
+    onOpenMiniWrapped: () -> Unit,
+    onOpenIntroRoulette: () -> Unit
 ) {
     val allSongs by viewModel.allSongs.collectAsState()
     val dailyFive by viewModel.dailyFive.collectAsState()
@@ -88,6 +95,7 @@ fun HomeScreen(
     val monthInsights by viewModel.currentMonthInsights.collectAsState()
     val isScanning by viewModel.isScanning.collectAsState()
     val isWrappedUnlocked = viewModel.isWrappedUnlocked()
+    val prefs by viewModel.preferences.collectAsState()
 
     val greeting = when (LocalTime.now().hour) {
         in 5..11 -> "Good morning"
@@ -97,26 +105,83 @@ fun HomeScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    text = greeting,
-                    style = MaterialTheme.typography.headlineLarge
+        when (prefs.homeHeaderStyle) {
+            HomeHeaderStyle.EDITORIAL_MASTHEAD -> {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.cd_search)) }
+                        IconButton(onClick = onOpenInsights) { Icon(Icons.Rounded.BarChart, contentDescription = stringResource(R.string.cd_insights)) }
+                        IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings)) }
+                    }
+                    Text(greeting, style = MaterialTheme.typography.displayMedium, fontFamily = FontFamily.Serif)
+                    Text("${allSongs.size} offline tracks · Sonora Edition", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(6.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
+                }
+            }
+            HomeHeaderStyle.WEATHER_TONE_CARD -> {
+                val hAnim = rememberInfiniteTransition(label = "hdrOrb")
+                val hDrift by hAnim.animateFloat(0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Reverse), label = "hD")
+                val toneGrad = when (LocalTime.now().hour) {
+                    in 5..11 -> listOf(Color(0xFFFFB86C), Color(0xFFFF8A73))
+                    in 12..17 -> listOf(Color(0xFF77C9A4), Color(0xFF5D8BF4))
+                    else -> listOf(Color(0xFF9B8CFF), Color(0xFF2E294E))
+                }
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.background(Brush.horizontalGradient(toneGrad)).padding(16.dp + (hDrift * 2f).dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(greeting, style = MaterialTheme.typography.headlineMedium, color = Color.Black, modifier = Modifier.weight(1f))
+                        IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = null, tint = Color.Black) }
+                        IconButton(onClick = onOpenInsights) { Icon(Icons.Rounded.BarChart, contentDescription = null, tint = Color.Black) }
+                        IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = null, tint = Color.Black) }
+                    }
+                }
+            }
+            HomeHeaderStyle.CASSETTE_STAMP -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Text("◉ ${greeting.uppercase()} · ${allSongs.size}T", style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = null) }
+                    IconButton(onClick = onOpenInsights) { Icon(Icons.Rounded.BarChart, contentDescription = null) }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = null) }
+                }
+            }
+            HomeHeaderStyle.ANGLED_CALLING_CARD -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(shape = RoundedCornerShape(topStart = 16.dp, bottomEnd = 16.dp), color = MaterialTheme.colorScheme.primary) {
+                        Text(greeting.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = Color.Black, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = null) }
+                    IconButton(onClick = onOpenInsights) { Icon(Icons.Rounded.BarChart, contentDescription = null) }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = null) }
+                }
+            }
+            else -> {
+                TopAppBar(
+                    title = { Text(text = greeting, style = MaterialTheme.typography.headlineLarge) },
+                    actions = {
+                        IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.cd_search)) }
+                        IconButton(onClick = onOpenInsights) { Icon(Icons.Rounded.BarChart, contentDescription = stringResource(R.string.cd_insights)) }
+                        IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings)) }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
-            },
-            actions = {
-                IconButton(onClick = onOpenSearch) {
-                    Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.cd_search))
-                }
-                IconButton(onClick = onOpenInsights) {
-                    Icon(Icons.Rounded.BarChart, contentDescription = stringResource(R.string.cd_insights))
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-        )
+            }
+        }
 
         if (isScanning && allSongs.isEmpty()) {
             LoadingSkeletonList()
@@ -139,6 +204,93 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
+            // Time-of-Day Bubbly Mood Pills
+            if (prefs.showMoodPillsOnHome) {
+                item {
+                    val moods = listOf(
+                        "Late Night" to listOf(Color(0xFF9B8CFF), Color(0xFF5D8BF4)),
+                        "Morning Focus" to listOf(Color(0xFFFFB86C), Color(0xFFFF8A73)),
+                        "High Energy" to listOf(Color(0xFFFF6B9D), Color(0xFFFF8A73)),
+                        "Forgotten Gems" to listOf(Color(0xFF5CE6C8), Color(0xFF77C9A4))
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(moods) { (mood, grad) ->
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.playMoodMix(mood)
+                                },
+                                shape = CircleShape
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(Brush.horizontalGradient(grad))
+                                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                                ) {
+                                    Text(mood, style = MaterialTheme.typography.labelLarge, color = Color.Black)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Mini-Wrapped Monthly Postcard
+            if (prefs.miniWrappedEnabled) {
+                item {
+                    Surface(
+                        onClick = onOpenMiniWrapped,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(Brush.horizontalGradient(listOf(Color(0xFFFF6B9D), Color(0xFF5CE6C8))))
+                                .padding(18.dp)
+                        ) {
+                            Column {
+                                Text("MONTHLY POSTCARD", style = MaterialTheme.typography.labelSmall, color = Color.Black)
+                                Text("Last Month in 15 Seconds", style = MaterialTheme.typography.titleLarge, color = Color.Black)
+                                Text("Tap for your 3-slide recap", style = MaterialTheme.typography.bodyMedium, color = Color.Black.copy(alpha = 0.72f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Intro Roulette Mini-Game Card
+            if (prefs.introRouletteEnabled) {
+                item {
+                    Surface(
+                        onClick = onOpenIntroRoulette,
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF9B8CFF).copy(alpha = 0.28f), Color(0xFFFF6B9D).copy(alpha = 0.24f))))
+                                .padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("MINI-GAME · HIGH SCORE ${prefs.introRouletteHighScore}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text("Intro Roulette", style = MaterialTheme.typography.headlineMedium)
+                                Text("Guess the track from a 4-second snippet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+                        }
+                    }
+                }
+            }
+
             if (isWrappedUnlocked) {
                 item {
                     Surface(
