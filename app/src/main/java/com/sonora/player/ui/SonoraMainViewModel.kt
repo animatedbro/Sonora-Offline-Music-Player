@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -74,6 +75,10 @@ class SonoraMainViewModel @Inject constructor(
     val playbackState: StateFlow<PlaybackUiState> = playbackController.state
 
     val preferences: StateFlow<UserPreferences> = prefsRepo.preferences
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
+
+    val effectivePreferences: StateFlow<UserPreferences> = prefsRepo.preferences
+        .map { it.effective() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserPreferences())
 
     val allSongs: StateFlow<List<SongEntity>> = musicRepository.observeVisibleSongs()
