@@ -110,6 +110,7 @@ class SonoraMediaService : MediaSessionService() {
                 ): MediaSession.ConnectionResult {
                     val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                         .add(SessionCommand(CMD_SET_SOURCE, Bundle.EMPTY))
+                        .add(SessionCommand(CMD_SET_GAPLESS, Bundle.EMPTY))
                         .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(sessionCommands)
@@ -122,11 +123,17 @@ class SonoraMediaService : MediaSessionService() {
                     customCommand: SessionCommand,
                     args: Bundle
                 ): ListenableFuture<SessionResult> {
-                    if (customCommand.customAction == CMD_SET_SOURCE) {
-                        val src = args.getString(ARG_SOURCE)?.let {
-                            runCatching { PlaybackSource.valueOf(it) }.getOrNull()
-                        } ?: PlaybackSource.QUEUE
-                        currentSource = src
+                    when (customCommand.customAction) {
+                        CMD_SET_SOURCE -> {
+                            val src = args.getString(ARG_SOURCE)?.let {
+                                runCatching { PlaybackSource.valueOf(it) }.getOrNull()
+                            } ?: PlaybackSource.QUEUE
+                            currentSource = src
+                        }
+                        CMD_SET_GAPLESS -> {
+                            val enabled = args.getBoolean(ARG_GAPLESS, true)
+                            player.pauseAtEndOfMediaItems = !enabled
+                        }
                     }
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
@@ -170,5 +177,7 @@ class SonoraMediaService : MediaSessionService() {
     companion object {
         const val CMD_SET_SOURCE = "com.sonora.player.SET_SOURCE"
         const val ARG_SOURCE = "source"
+        const val CMD_SET_GAPLESS = "com.sonora.player.SET_GAPLESS"
+        const val ARG_GAPLESS = "gapless" 
     }
 }

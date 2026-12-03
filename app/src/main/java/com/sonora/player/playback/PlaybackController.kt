@@ -316,7 +316,10 @@ class PlaybackController @Inject constructor(
     fun applyPreset(index: Int) = audioEffectsManager.applyPreset(index)
     fun setReplayGain(enabled: Boolean) = audioEffectsManager.setReplayGainEnabled(enabled)
     fun setGaplessPlayback(enabled: Boolean) {
-        mediaController?.pauseAtEndOfMediaItems = !enabled
+        mediaController?.sendCustomCommand(
+            SessionCommand(SonoraMediaService.CMD_SET_GAPLESS, Bundle.EMPTY),
+            Bundle().apply { putBoolean(SonoraMediaService.ARG_GAPLESS, enabled) }
+        )
     }
 
     private fun SongEntity.toMediaItem(): MediaItem {
