@@ -178,6 +178,7 @@ class UserPreferencesRepository @Inject constructor(
         UserPreferences(
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.DARK,
+            appSkin = prefs[Keys.APP_SKIN]?.let { runCatching { AppSkin.valueOf(it) }.getOrNull() } ?: AppSkin.DEFAULT,
             appColorScheme = prefs[Keys.APP_COLOR_SCHEME]?.let { runCatching { AppColorScheme.valueOf(it) }.getOrNull() }
                 ?: AppColorScheme.DEFAULT,
             minDurationSec = prefs[Keys.MIN_DURATION_SEC] ?: 30,
