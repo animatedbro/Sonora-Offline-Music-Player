@@ -23,7 +23,10 @@ object PortraitCatalog {
     fun dailyPackPortraits(context: Context, dateKey: String, count: Int = 5): List<String> {
         val all = listAllPortraits(context)
         if (all.isEmpty()) return emptyList()
-        val grouped = all.groupBy { it.substringBefore("_") }.values.toMutableList()
+        val grouped = all.groupBy { fn ->
+            if (fn.startsWith("T_BU_")) fn.split("_").getOrNull(2) ?: fn
+            else fn.substringBefore("_")
+        }.values.toMutableList()
         val rng = Random(dateKey.hashCode().toLong() * 1315423911L + 97L)
         grouped.shuffle(rng)
 
@@ -268,7 +271,118 @@ object PortraitCatalog {
             "Tell me you're dedicating at least one song in '$name' to me.",
             "Smooth choice with '$name'—almost as smooth as you think you are.",
             "Don't close me too fast… '$name' sounds better when we're listening together.",
-            "Okay, '$name' is dangerously charming. Press play and prove it."
+            "Okay, '$name' is dangerously charming. Press play and prove it.",
+            // Extra Playful (117-126)
+            "Whoa, '$name' again? Somebody's got a comfort playlist!",
+            "Hands off the skip button while '$name' is on, deal?",
+            "I brought popcorn just to watch you vibe to '$name'.",
+            "Wait—did '$name' just level up since yesterday?",
+            "If '$name' had a theme song, it'd still be track 1.",
+            "Look at you grinning the second '$name' loaded up!",
+            "Main-character walk-out music? Definitely '$name'.",
+            "Okay, okay, '$name' has my full attention now.",
+            "Bonus points if you don't touch shuffle once in '$name'!",
+            "You + '$name' = zero productivity for the next hour.",
+            // Extra Mean (127-135)
+            "Seriously? '$name'? We have 500 other songs on this phone.",
+            "I'm convinced you made '$name' just to test my patience.",
+            "Calling '$name' a 'curated experience' is doing heavy lifting.",
+            "That cover art is writing checks '$name' can't cash.",
+            "Even a broken shuffle button would've picked a better order than '$name'.",
+            "Let's play a game called 'skip half of $name in ten seconds'.",
+            "I'd roast '$name', but the tracklist already did it for me.",
+            "Who gave you aux privileges for '$name'?",
+            "Bold of you to call this '$name' instead of 'random noise'.",
+            // Extra Embarrassing (136-144)
+            "Quick, hide '$name' before anyone glances at your screen!",
+            "Wait, you actually sing the high notes in '$name' out loud?!",
+            "Your 14-year-old self is cheering wildly for '$name' right now.",
+            "Not you acting chill while '$name' is full of dramatic ballads!",
+            "I saw how fast you tapped '$name'—zero shame left, huh?",
+            "Imagine if '$name' accidentally played on Bluetooth in public…",
+            "This is the exact playlist you swear you 'only listen to ironically'.",
+            "Catching feelings over track 4 in '$name' again?",
+            "Don't look at me like that—YOU put that song in '$name'!",
+            // Extra Banterful (145-153)
+            "Ah, back to '$name'—did the other playlists disappoint you?",
+            "Let's see how long before you start queue-skipping in '$name'.",
+            "If '$name' were a movie, it'd be 90% montage scenes.",
+            "You treat '$name' like a museum, yet you still skip track 2.",
+            "Plot twist: you're only here for one song in '$name', aren't you?",
+            "Every time you open '$name', a music snob somewhere sighs.",
+            "Ten out of ten for confidence, questionable on execution in '$name'.",
+            "Admit it—you only keep '$name' around for the nostalgia.",
+            "Alright, Maestro, conduct '$name' for us.",
+            // Extra Spiteful (154-162)
+            "Oh sure, ignore Daily Five and run straight to '$name'.",
+            "Fine, have fun with '$name'. Don't ask me for recommendations later!",
+            "I worked hard on your Insights and THIS is how you repay me?",
+            "Go ahead, loop '$name' until you're sick of every beat.",
+            "Watch—you're gonna get tired of '$name' in three days.",
+            "Leaving Reels for '$name'? Cold-blooded.",
+            "Yeah, whatever, '$name' is 'sooo much better'. Sure.",
+            "Don't blame me when track 1 gets stuck in your head during a test!",
+            "Enjoy '$name'… I'll just be over here, totally not jealous.",
+            // Extra Positive (163-171)
+            "Honestly, '$name' is peak craftsmanship—zero skips!",
+            "Every single transition in '$name' makes total sense.",
+            "You really know how to build an atmosphere with '$name'.",
+            "'$name' deserves a permanent spot on the podium.",
+            "Cleanest $songCount-track run on the whole device right here.",
+            "Whatever today throws at you, '$name' has your back.",
+            "Pure gold from top to bottom in '$name'!",
+            "You've got an undefeated ear—'$name' proves it.",
+            "Hit play and let '$name' do its magic.",
+            // Extra Happy (172-180)
+            "YESSS! '$name' is finally getting the spotlight it deserves!",
+            "Instant serotonin boost the second '$name' opens!",
+            "Turn it up!! '$name' is pure sunshine!",
+            "Best energy in your whole library lives right inside '$name'!",
+            "Let's goooo! '$name' never fails to hype me up!",
+            "I'm already nodding my head just looking at '$name'!",
+            "Zero bad vibes allowed while '$name' is spinning!",
+            "Today just got ten times better because you picked '$name'!",
+            "Dance-floor mode: ACTIVATED for '$name'!",
+            // Extra Sad (181-189)
+            "Oh… '$name' on a night like this? I'll stay right here with you.",
+            "Take a deep breath and let '$name' carry the heavy stuff.",
+            "It's okay to miss things while '$name' plays.",
+            "Quiet room, dim screen, and '$name'… I get it.",
+            "Even the quietest tracks in '$name' say everything you're feeling.",
+            "Don't rush—stay in '$name' as long as you need.",
+            "Some songs in '$name' just ache a little different today.",
+            "I'm right here beside you until '$name' finishes.",
+            "Let the music in '$name' hold the weight for a while.",
+            // Extra Disgusted (190-198)
+            "Ugh, who invited THAT track into '$name'?!",
+            "My ears just flinched looking at '$name'…",
+            "Wait—please tell me track 3 in '$name' was an accidental tap!",
+            "That genre whiplash inside '$name' should be illegal.",
+            "I need ear-bleach after seeing that combo in '$name'.",
+            "Yikes… '$name' is testing every ounce of my willpower.",
+            "Why does '$name' feel like a dare gone horribly wrong?",
+            "Delete that one cursed song from '$name' and nobody gets hurt.",
+            "I can't unsee the tracklist of '$name' now, thanks.",
+            // Extra Bashful (199-207)
+            "Eep—you caught me admiring '$name' again!",
+            "D-don't look at me like that! I just like '$name', okay?!",
+            "Um… if you're playing '$name', can I listen with you?",
+            "I totally wasn't waiting all day for you to open '$name'… maybe.",
+            "Ah—my face feels warm just hearing track 1 of '$name'…",
+            "Just press play on '$name' before I say something silly!",
+            "Y-you actually have really good taste in '$name'… not that it matters!",
+            "I'll just sit quietly in the corner while '$name' plays…",
+            "Hearing '$name' with you makes me weirdly nervous… in a good way!",
+            // Extra Flirty (208-216)
+            "Opening '$name' just for me? You shouldn't have~",
+            "Careful, your taste in '$name' is dangerously attractive.",
+            "Is '$name' the soundtrack for us hanging out tonight?",
+            "I'd never skip a single second if I'm listening to '$name' with you.",
+            "You really know how to make '$name' feel unforgettable, don't you?",
+            "Save the best song in '$name' for last—I'm not going anywhere.",
+            "That smile when you opened '$name'… yeah, I noticed.",
+            "Keep playing '$name' like that and I might stay on your screen forever.",
+            "Just say the word and we'll put '$name' on repeat all night."
         )
         val line = dialogues[rng.nextInt(dialogues.size)]
         return portraitUri to line
