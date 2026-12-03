@@ -27,7 +27,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.PointMode
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +70,17 @@ fun BackgroundAtmosphereOverlay(
     val appSkin = LocalAppSkin.current
     if (appSkin == AppSkin.DEFAULT && (atmosphere == BackgroundAtmosphere.DEFAULT || atmosphere == BackgroundAtmosphere.PURE_INK)) return
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isResumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, _ ->
+            isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+    if (!isResumed) return
+
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
     val onBg = MaterialTheme.colorScheme.onBackground
@@ -70,9 +89,13 @@ fun BackgroundAtmosphereOverlay(
     val drift by anim.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Reverse),
         label = "bgDrift"
     )
+    val grainSeeds = remember {
+        val r = Random(42)
+        List(160) { r.nextFloat() to r.nextFloat() }
+    }
 
     val tertiary = MaterialTheme.colorScheme.tertiary
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -164,15 +187,10 @@ fun BackgroundAtmosphereOverlay(
         }
         when (atmosphere) {
             BackgroundAtmosphere.ANALOG_FILM_GRAIN -> {
-                val rng = Random((drift * 12).toInt() + 42)
-                val dotColor = onBg.copy(alpha = 0.05f)
-                repeat(280) {
-                    drawCircle(
-                        color = dotColor,
-                        radius = 1.6f,
-                        center = Offset(rng.nextFloat() * size.width, rng.nextFloat() * size.height)
-                    )
+                val pts = grainSeeds.map { (fx, fy) ->
+                    Offset(((fx + drift * 0.03f) % 1f) * size.width, fy * size.height)
                 }
+                drawPoints(pts, PointMode.Points, onBg.copy(alpha = 0.06f), strokeWidth = 2.4f)
             }
             BackgroundAtmosphere.FLOATING_BOKEH -> {
                 drawCircle(primary.copy(alpha = 0.14f), size.width * 0.36f, Offset(size.width * (0.2f + drift * 0.2f), size.height * 0.2f))
@@ -221,24 +239,32 @@ fun SonoraStyledVisualizer(
     modifier: Modifier = Modifier
 ) {
     val secondary = MaterialTheme.colorScheme.secondary
-    val transition = rememberInfiniteTransition(label = "styledViz")
-    val phases = List(barCount.coerceAtLeast(5)) { idx ->
-        transition.animateFloat(
-            initialValue = 0.2f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 360 + idx * 95, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "vbar_$idx"
-        )
+    val count = barCount.coerceAtLeast(5)
+    val phases: List<androidx.compose.runtime.State<Float>>
+    val waveShift: Float
+    if (isPlaying) {
+        val transition = rememberInfiniteTransition(label = "styledViz")
+        phases = List(count) { idx ->
+            transition.animateFloat(
+                initialValue = 0.2f,
+                targetValue = 1.0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 360 + idx * 95, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "vbar_$idx"
+            )
+        }
+        waveShift = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+            label = "vWave"
+        ).value
+    } else {
+        phases = List(count) { remember { mutableStateOf(0.24f) } }
+        waveShift = 0f
     }
-    val waveShift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
-        label = "vWave"
-    )
 
     Canvas(modifier = modifier) {
         when (style) {

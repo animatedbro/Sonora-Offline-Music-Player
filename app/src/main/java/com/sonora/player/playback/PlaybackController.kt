@@ -24,6 +24,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -65,6 +67,21 @@ class PlaybackController @Inject constructor(
     private var currentQueueSongs: List<SongEntity> = emptyList()
     private var sleepTimerJob: Job? = null
     private var progressJob: Job? = null
+    private val isUiForeground = MutableStateFlow(true)
+
+    fun setUiForeground(foreground: Boolean) {
+        isUiForeground.value = foreground
+        if (foreground) {
+            mediaController?.let { c ->
+                _state.update {
+                    it.copy(
+                        positionMs = c.currentPosition.coerceAtLeast(0L),
+                        durationMs = it.currentSong?.durationMs ?: c.duration.coerceAtLeast(0L)
+                    )
+                }
+            }
+        }
+    }
 
     init {
         connectController()
@@ -155,6 +172,11 @@ class PlaybackController @Inject constructor(
         progressJob?.cancel()
         progressJob = scope.launch {
             while (true) {
+                // Sleep with zero CPU wakeups when paused or when UI is backgrounded (unless A-B loop is active)
+                combine(_state, isUiForeground) { st, fg ->
+                    st.isPlaying && (fg || st.abLoopActive)
+                }.first { it }
+
                 val c = mediaController
                 if (c != null && c.isPlaying) {
                     val pos = c.currentPosition.coerceAtLeast(0L)
@@ -171,7 +193,8 @@ class PlaybackController @Inject constructor(
                         )
                     }
                 }
-                delay(400L)
+                val intervalMs = if (_state.value.abLoopActive) 250L else 500L
+                delay(intervalMs)
             }
         }
     }

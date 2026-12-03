@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,6 +79,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            DisposableEffect(prefs.shakeToSkip) {
+                if (prefs.shakeToSkip) {
+                    val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+                    sensorManager = sm
+                    sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { accel ->
+                        sm.registerListener(shakeListener, accel, SensorManager.SENSOR_DELAY_NORMAL)
+                    }
+                }
+                onDispose {
+                    sensorManager?.unregisterListener(shakeListener)
+                }
+            }
+
             SonoraTheme(themeMode = prefs.themeMode, appColorScheme = prefs.appColorScheme, appFontStyle = prefs.appFontStyle, appSkin = prefs.appSkin) {
                 Box(
                     modifier = Modifier
@@ -116,15 +130,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { accel ->
-            sensorManager?.registerListener(shakeListener, accel, SensorManager.SENSOR_DELAY_UI)
+        viewModel.playbackController.setUiForeground(true)
+        if (viewModel.preferences.value.shakeToSkip) {
+            val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            sensorManager = sm
+            sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { accel ->
+                sm.registerListener(shakeListener, accel, SensorManager.SENSOR_DELAY_NORMAL)
+            }
         }
         viewModel.checkReelsReshuffleOnForeground()
     }
 
     override fun onStop() {
         super.onStop()
+        viewModel.playbackController.setUiForeground(false)
         sensorManager?.unregisterListener(shakeListener)
         viewModel.onAppBackgrounded()
     }

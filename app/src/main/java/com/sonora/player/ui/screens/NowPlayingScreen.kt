@@ -177,16 +177,18 @@ fun NowPlayingScreen(
         targetValue = if (prefs.artworkMotionStyle == ArtworkMotionStyle.BREATHING && !state.isPlaying) 0.92f else 1.0f,
         label = "artScale"
     )
-    val spinTransition = rememberInfiniteTransition(label = "artSpin")
-    val spinAngle by spinTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "spinAngle"
-    )
+    val spinAngle = if (state.isPlaying && prefs.artworkMotionStyle == ArtworkMotionStyle.SLOW_SPIN) {
+        val spinTransition = rememberInfiniteTransition(label = "artSpin")
+        spinTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 18000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "spinAngle"
+        ).value
+    } else 0f
     val effectiveRotation = if (prefs.artworkMotionStyle == ArtworkMotionStyle.SLOW_SPIN && state.isPlaying) spinAngle else 0f
     val artCorner = when (prefs.artworkCornerStyle) {
         ArtworkCornerStyle.SHARP -> 8.dp

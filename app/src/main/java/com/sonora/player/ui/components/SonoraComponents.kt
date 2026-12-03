@@ -81,6 +81,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
+import coil.size.Precision
+import androidx.compose.ui.platform.LocalContext
 import com.sonora.player.R
 import com.sonora.player.data.local.entity.PlaylistEntity
 import com.sonora.player.data.local.entity.SongEntity
@@ -101,8 +105,10 @@ fun ArtworkImage(
     artUri: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 14.dp
+    cornerRadius: Dp = 14.dp,
+    decodeSizePx: Int = 256
 ) {
+    val context = LocalContext.current
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
@@ -116,8 +122,18 @@ fun ArtworkImage(
             modifier = Modifier.size(28.dp)
         )
         if (!artUri.isNullOrBlank()) {
+            val request = remember(artUri, decodeSizePx) {
+                ImageRequest.Builder(context)
+                    .data(artUri)
+                    .size(decodeSizePx)
+                    .precision(Precision.INEXACT)
+                    .allowRgb565(true)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .crossfade(false)
+                    .build()
+            }
             AsyncImage(
-                model = artUri,
+                model = request,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -268,8 +284,10 @@ fun MiniPlayerBar(
     if (miniPlayerArch != MiniPlayerArch.DEFAULT) {
         when (miniPlayerArch) {
             MiniPlayerArch.FLOATING_VINYL_COIN -> {
-                val spinTrans = rememberInfiniteTransition(label = "coinSpin")
-                val coinAngle by spinTrans.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart), label = "coinA")
+                val coinAngle = if (playbackState.isPlaying) {
+                    val spinTrans = rememberInfiniteTransition(label = "coinSpin")
+                    spinTrans.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart), label = "coinA").value
+                } else 0f
                 Row(
                     modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.Center
@@ -293,8 +311,10 @@ fun MiniPlayerBar(
                 return
             }
             MiniPlayerArch.TAPE_DECK -> {
-                val reelTrans = rememberInfiniteTransition(label = "reelSpin")
-                val reelAngle by reelTrans.animateFloat(0f, 360f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "reelA")
+                val reelAngle = if (playbackState.isPlaying) {
+                    val reelTrans = rememberInfiniteTransition(label = "reelSpin")
+                    reelTrans.animateFloat(0f, 360f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "reelA").value
+                } else 0f
                 Surface(
                     onClick = onOpenNowPlaying,
                     shape = RoundedCornerShape(10.dp),
@@ -848,16 +868,18 @@ fun SonoraProgressBar(
     val secondary = MaterialTheme.colorScheme.secondary
     val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
 
-    val phaseTransition = rememberInfiniteTransition(label = "wavePhase")
-    val wavePhase by phaseTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wavePhaseVal"
-    )
+    val wavePhase = if (isPlaying && style == ProgressBarStyle.WAVY) {
+        val phaseTransition = rememberInfiniteTransition(label = "wavePhase")
+        phaseTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "wavePhaseVal"
+        ).value
+    } else 0f
 
     val strokePx = when (style) {
         ProgressBarStyle.THIN -> 4f
