@@ -32,7 +32,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.unit.IntOffset
 import com.sonora.player.data.local.entity.PlaylistEntity
+import com.sonora.player.ui.util.CharacterPortraitImage
+import com.sonora.player.ui.util.PortraitCatalog
+import kotlin.math.roundToInt
 import com.sonora.player.ui.components.AlphabetFastScroller
 import kotlinx.coroutines.launch
 import java.io.File
@@ -978,6 +990,15 @@ fun PlaylistDetailScreen(
 
     var showMultiAdd by remember { mutableStateOf(false) }
     var showCustomize by remember { mutableStateOf(false) }
+    val prefs by viewModel.effectivePreferences.collectAsState()
+    val contextForPortrait = LocalContext.current
+    val portraitReaction = remember(playlistId) {
+        if (playlistId != null) PortraitCatalog.randomPlaylistPortraitAndDialogue(contextForPortrait, title, songs.size)
+        else null to ""
+    }
+    var showPortraitReaction by remember(playlistId) {
+        mutableStateOf(playlistId != null && prefs.playlistPortraitReactionEnabled && portraitReaction.first != null)
+    }
 
     val motion = rememberInfiniteTransition(label = "plMotion")
     val drift by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Reverse), label = "plDrift")
@@ -1224,6 +1245,21 @@ fun PlaylistDetailScreen(
                 }
             }
         }
+        AnimatedVisibility(
+            visible = showPortraitReaction && portraitReaction.first != null,
+            enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy), initialScale = 0.84f),
+            exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.9f),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            PlaylistPortraitReactionPopup(
+                playlistName = title,
+                portraitUri = portraitReaction.first,
+                dialogue = portraitReaction.second,
+                accentColor = grad[0],
+                secondaryColor = grad[1],
+                onClose = { showPortraitReaction = false }
+            )
+        }
     }
 
     // Bubbly Pop Multi-Select Song Picker Dialog
@@ -1317,5 +1353,110 @@ fun PlaylistDetailScreen(
             },
             onDismiss = { showCustomize = false }
         )
+    }
+}
+
+
+@Composable
+private fun PlaylistPortraitReactionPopup(
+    playlistName: String,
+    portraitUri: String?,
+    dialogue: String,
+    accentColor: Color,
+    secondaryColor: Color,
+    onClose: () -> Unit
+) {
+    val anim = rememberInfiniteTransition(label = "plPopupMotion")
+    val spin by anim.animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "plRays")
+    val charSlide = remember { Animatable(180f) }
+    LaunchedEffect(Unit) {
+        charSlide.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+            .padding(22.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.44f
+            val r = size.maxDimension * 0.55f
+            repeat(10) { i ->
+                val a1 = Math.toRadians((spin + i * 36f).toDouble())
+                val a2 = Math.toRadians((spin + i * 36f + 14f).toDouble())
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx, cy)
+                    lineTo((cx + r * kotlin.math.cos(a1)).toFloat(), (cy + r * kotlin.math.sin(a1)).toFloat())
+                    lineTo((cx + r * kotlin.math.cos(a2)).toFloat(), (cy + r * kotlin.math.sin(a2)).toFloat())
+                    close()
+                }
+                drawPath(p, accentColor.copy(alpha = if (i % 2 == 0) 0.14f else 0.06f))
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier
+                    .height(210.dp)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                CharacterPortraitImage(
+                    assetUri = portraitUri,
+                    contentDescription = "Character reaction",
+                    alignment = Alignment.BottomCenter,
+                    modifier = Modifier
+                        .size(210.dp)
+                        .offset { IntOffset(0, charSlide.value.roundToInt()) }
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(2.5.dp, Brush.linearGradient(listOf(accentColor, secondaryColor))),
+                shadowElevation = 12.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = accentColor.copy(alpha = 0.22f)
+                    ) {
+                        Text(
+                            text = playlistName.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black,
+                            color = accentColor,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                    Text(
+                        text = dialogue,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Button(
+                        onClick = onClose,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                    ) {
+                        Text("Close", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
 }

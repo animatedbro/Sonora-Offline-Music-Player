@@ -534,6 +534,12 @@ fun SettingsScreen(
                                         onCheckedChange = { viewModel.setIntroRouletteEnabled(it) }
                                     )
                                     SettingToggleRow(
+                                        title = "Playlist character reactions",
+                                        subtitle = "Show a random character portrait & reaction when opening your playlists",
+                                        checked = prefs.playlistPortraitReactionEnabled,
+                                        onCheckedChange = { viewModel.setPlaylistPortraitReactionEnabled(it) }
+                                    )
+                                    SettingToggleRow(
                                         title = "Reels: start from highlight",
                                         subtitle = "Skip the first 28% when autoplaying in Reels",
                                         checked = prefs.reelsStartFromHighlight,

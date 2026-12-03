@@ -55,7 +55,20 @@ import androidx.compose.ui.unit.dp
 import com.sonora.player.data.local.entity.PlaybackSource
 import com.sonora.player.domain.stats.WrappedReport
 import com.sonora.player.ui.SonoraMainViewModel
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import com.sonora.player.ui.util.CharacterPortraitImage
+import com.sonora.player.ui.util.PortraitCatalog
 import com.sonora.player.ui.util.ShareHelper
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Composable
@@ -69,6 +82,7 @@ fun WrappedScreen(
     var report by remember { mutableStateOf<WrappedReport?>(null) }
     var slideIndex by remember { mutableIntStateOf(0) }
     val totalSlides = 10
+    val wrappedPortraits = remember(year) { PortraitCatalog.wrappedPortraits(context, year, totalSlides) }
 
     LaunchedEffect(year) {
         report = viewModel.loadWrappedReport(year)
@@ -256,6 +270,43 @@ fun WrappedScreen(
                             Text("#1 Artist: ${r.topArtists.firstOrNull()?.artistName ?: "—"}", style = MaterialTheme.typography.titleMedium, color = Color.White)
                             Text("#1 Song: ${r.topSongs.firstOrNull()?.title ?: "—"}", style = MaterialTheme.typography.titleMedium, color = Color.White)
                             Text(r.personality.title, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF9B8CFF))
+                        }
+                    }
+                    val slidePortrait = wrappedPortraits.getOrNull(idx)
+                    if (!slidePortrait.isNullOrBlank()) {
+                        val slideOffset = remember(idx) { Animatable(80f) }
+                        LaunchedEffect(idx) {
+                            slideOffset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color.White.copy(alpha = 0.10f),
+                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.24f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .offset { IntOffset(0, slideOffset.value.roundToInt()) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 6.dp, bottom = 0.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Text(
+                                    text = PortraitCatalog.wrappedReaction(idx, r),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(bottom = 12.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                CharacterPortraitImage(
+                                    assetUri = slidePortrait,
+                                    contentDescription = "Wrapped character reaction",
+                                    modifier = Modifier.size(104.dp)
+                                )
+                            }
                         }
                     }
                 }

@@ -496,6 +496,7 @@ class SonoraMainViewModel @Inject constructor(
     fun setAbLoopEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAbLoopEnabled(enabled) } }
     fun setShowMoodPillsOnHome(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowMoodPillsOnHome(enabled) } }
     fun setMiniWrappedEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setMiniWrappedEnabled(enabled) } }
+    fun setPlaylistPortraitReactionEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setPlaylistPortraitReactionEnabled(enabled) } }
     fun setIntroRouletteEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setIntroRouletteEnabled(enabled) } }
     fun setAppSkin(skin: AppSkin) { viewModelScope.launch { prefsRepo.setAppSkin(skin) } }
     fun setBottomNavStyle(v: BottomNavStyle) { viewModelScope.launch { prefsRepo.setBottomNavStyle(v) } }

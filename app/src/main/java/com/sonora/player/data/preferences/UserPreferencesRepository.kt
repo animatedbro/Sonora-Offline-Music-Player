@@ -91,6 +91,7 @@ data class UserPreferences(
     val showMoodPillsOnHome: Boolean = true,
     val miniWrappedEnabled: Boolean = true,
     val introRouletteEnabled: Boolean = true,
+    val playlistPortraitReactionEnabled: Boolean = true,
     val introRouletteHighScore: Int = 0,
     val bottomNavStyle: BottomNavStyle = BottomNavStyle.DEFAULT,
     val songRowStyle: SongRowStyle = SongRowStyle.DEFAULT,
@@ -152,6 +153,7 @@ class UserPreferencesRepository @Inject constructor(
         val SHOW_MOOD_PILLS = booleanPreferencesKey("show_mood_pills_on_home")
         val MINI_WRAPPED_ENABLED = booleanPreferencesKey("mini_wrapped_enabled")
         val INTRO_ROULETTE_ENABLED = booleanPreferencesKey("intro_roulette_enabled")
+        val PLAYLIST_PORTRAIT_REACTION = booleanPreferencesKey("playlist_portrait_reaction_enabled")
         val INTRO_ROULETTE_HIGH = intPreferencesKey("intro_roulette_high_score")
         val BOTTOM_NAV_STYLE = stringPreferencesKey("bottom_nav_style")
         val SONG_ROW_STYLE = stringPreferencesKey("song_row_style")
@@ -217,6 +219,7 @@ class UserPreferencesRepository @Inject constructor(
             showMoodPillsOnHome = prefs[Keys.SHOW_MOOD_PILLS] ?: true,
             miniWrappedEnabled = prefs[Keys.MINI_WRAPPED_ENABLED] ?: true,
             introRouletteEnabled = prefs[Keys.INTRO_ROULETTE_ENABLED] ?: true,
+            playlistPortraitReactionEnabled = prefs[Keys.PLAYLIST_PORTRAIT_REACTION] ?: true,
             introRouletteHighScore = prefs[Keys.INTRO_ROULETTE_HIGH] ?: 0,
             bottomNavStyle = prefs[Keys.BOTTOM_NAV_STYLE]?.let { runCatching { BottomNavStyle.valueOf(it) }.getOrNull() } ?: BottomNavStyle.DEFAULT,
             songRowStyle = prefs[Keys.SONG_ROW_STYLE]?.let { runCatching { SongRowStyle.valueOf(it) }.getOrNull() } ?: SongRowStyle.DEFAULT,
@@ -329,6 +332,7 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setAbLoopEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.AB_LOOP_ENABLED] = enabled } }
     suspend fun setShowMoodPillsOnHome(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_MOOD_PILLS] = enabled } }
     suspend fun setMiniWrappedEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.MINI_WRAPPED_ENABLED] = enabled } }
+    suspend fun setPlaylistPortraitReactionEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.PLAYLIST_PORTRAIT_REACTION] = enabled } }
     suspend fun setIntroRouletteEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.INTRO_ROULETTE_ENABLED] = enabled } }
     suspend fun updateIntroRouletteHighScore(score: Int) {
         context.dataStore.edit { prefs ->
