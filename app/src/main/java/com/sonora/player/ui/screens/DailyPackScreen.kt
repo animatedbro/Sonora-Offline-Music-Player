@@ -71,7 +71,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.sonora.player.data.local.entity.PlaybackSource
 import com.sonora.player.data.repository.DailyFiveItem
+import androidx.compose.ui.platform.LocalContext
 import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.util.CharacterPortraitImage
+import com.sonora.player.ui.util.PortraitCatalog
+import java.time.LocalDate
 import com.sonora.player.ui.components.AnimatedWaveformBars
 import com.sonora.player.ui.components.ArtworkImage
 import kotlinx.coroutines.launch
@@ -110,6 +114,9 @@ fun DailyPackScreen(
     onFinishToHome: () -> Unit
 ) {
     val dailyFive by viewModel.dailyPack.collectAsState()
+    val context = LocalContext.current
+    val todayKey = remember { LocalDate.now().toString() }
+    val packPortraits = remember(todayKey) { PortraitCatalog.dailyPackPortraits(context, todayKey, 5) }
     val playbackState by viewModel.playbackState.collectAsState()
     val prefs by viewModel.preferences.collectAsState()
     val haptic = LocalHapticFeedback.current
@@ -234,6 +241,8 @@ fun DailyPackScreen(
                                 item = item,
                                 cardNumber = cardIndex + 1,
                                 totalCards = dailyFive.size,
+                                portraitUri = packPortraits.getOrNull(cardIndex),
+                                reactionText = PortraitCatalog.packReaction(cardIndex, item.isFreshPick, item.song.genre, todayKey),
                                 isPlaying = playbackState.isPlaying,
                                 hapticsEnabled = prefs.hapticsEnabled,
                                 onFlickedOff = {
@@ -427,6 +436,8 @@ private fun ShowtimeRevealCardView(
     item: DailyFiveItem,
     cardNumber: Int,
     totalCards: Int,
+    portraitUri: String?,
+    reactionText: String,
     isPlaying: Boolean,
     hapticsEnabled: Boolean,
     onFlickedOff: () -> Unit
@@ -530,14 +541,52 @@ private fun ShowtimeRevealCardView(
                     modifier = Modifier.padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    ArtworkImage(
-                        artUri = item.song.albumArtUri,
-                        contentDescription = item.song.title,
-                        cornerRadius = 6.dp,
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                    )
+                    ) {
+                        ArtworkImage(
+                            artUri = item.song.albumArtUri,
+                            contentDescription = item.song.title,
+                            cornerRadius = 6.dp,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (!portraitUri.isNullOrBlank()) {
+                            val charOffset = remember(item.song.id) { Animatable(140f) }
+                            LaunchedEffect(item.song.id) {
+                                charOffset.animateTo(
+                                    0f,
+                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                                )
+                            }
+                            CharacterPortraitImage(
+                                assetUri = portraitUri,
+                                contentDescription = "Character reaction",
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(144.dp)
+                                    .offset { IntOffset(charOffset.value.roundToInt(), 0) }
+                            )
+                            Surface(
+                                color = P5Gold,
+                                shape = p5SlantShape(14f),
+                                border = BorderStroke(2.dp, P5Black),
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(8.dp)
+                                    .graphicsLayer { rotationZ = -3f }
+                            ) {
+                                Text(
+                                    text = reactionText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Black,
+                                    color = P5Black,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(14.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

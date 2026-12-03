@@ -64,7 +64,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonora.player.R
 import com.sonora.player.domain.stats.MonthlyInsights
+import androidx.compose.ui.platform.LocalContext
 import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.util.CharacterPortraitImage
+import com.sonora.player.ui.util.PortraitCatalog
+import java.time.LocalDate
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
 import com.sonora.player.ui.theme.CoralAccent
@@ -200,6 +204,66 @@ fun InsightsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         BubblyStatTile("MOST ACTIVE", data.mostActiveDayLabel, listOf(Color(0xFFF3A6B8), CoralAccent), Modifier.weight(1f))
                         BubblyStatTile("PEAK HOUR", "${data.peakListeningHour}:00", listOf(Color(0xFF77C9A4), LavenderSecondary), Modifier.weight(1f))
+                    }
+                }
+                item {
+                    val todayKey = remember { LocalDate.now().toString() }
+                    val portraitUri = remember(todayKey) { PortraitCatalog.dailyInsightsPortrait(context, todayKey) }
+                    val reaction = remember(data, monthLabel, todayKey) {
+                        PortraitCatalog.insightsReaction(
+                            totalMinutes = data.totalMinutes,
+                            uniqueSongs = data.uniqueSongsCount,
+                            topArtist = data.topArtists.firstOrNull()?.name,
+                            monthLabel = monthLabel,
+                            dateKey = todayKey
+                        )
+                    }
+                    if (!portraitUri.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                            border = BorderStroke(1.5.dp, LavenderSecondary.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 18.dp, top = 12.dp, bottom = 0.dp, end = 8.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(bottom = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = CoralAccent.copy(alpha = 0.2f)
+                                    ) {
+                                        Text(
+                                            "DAILY STATS REACTION",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = CoralAccent,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = reaction,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                CharacterPortraitImage(
+                                    assetUri = portraitUri,
+                                    contentDescription = "Character reaction to stats",
+                                    modifier = Modifier.size(124.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
