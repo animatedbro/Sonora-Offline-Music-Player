@@ -79,7 +79,6 @@ import java.time.LocalDate
 import com.sonora.player.ui.components.AnimatedWaveformBars
 import com.sonora.player.ui.components.ArtworkImage
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs

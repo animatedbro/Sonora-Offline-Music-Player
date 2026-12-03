@@ -213,7 +213,7 @@ fun InsightsScreen(
                         PortraitCatalog.insightsReaction(
                             totalMinutes = data.totalMinutes,
                             uniqueSongs = data.uniqueSongsCount,
-                            topArtist = data.topArtists.firstOrNull()?.name,
+                            topArtist = data.topArtists.firstOrNull()?.artistName,
                             monthLabel = monthLabel,
                             dateKey = todayKey
                         )
