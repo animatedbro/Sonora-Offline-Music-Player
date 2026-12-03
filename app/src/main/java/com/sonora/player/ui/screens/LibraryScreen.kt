@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1158,7 +1159,7 @@ fun PlaylistDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    itemsIndexed(songs, key = { _, s -> s.id }) { idx, song ->
+                    gridItemsIndexed(songs, key = { _, s -> s.id }) { idx, song ->
                         StyledGridCardFrame(
                             artUri = song.albumArtUri,
                             title = song.title,
