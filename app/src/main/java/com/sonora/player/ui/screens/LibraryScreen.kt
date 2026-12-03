@@ -500,7 +500,6 @@ fun AlbumDetailScreen(
 ) {
     val prefs by viewModel.preferences.collectAsState()
     val albums by viewModel.albums.collectAsState()
-    val prefs by viewModel.preferences.collectAsState()
     val album = albums.firstOrNull { it.id == albumId }
     val songs by viewModel.observeSongsByAlbum(albumId).collectAsState(initial = emptyList())
     val likedIds by viewModel.likedSongIds.collectAsState()

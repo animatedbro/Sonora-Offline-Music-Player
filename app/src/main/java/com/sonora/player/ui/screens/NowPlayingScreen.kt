@@ -560,22 +560,24 @@ fun NowPlayingScreen(
         }
     }
 
-    if (prefs.abLoopEnabled && !showImmersiveLyrics) {
-        Surface(
-            onClick = { showAbLoopDialog = true },
-            shape = CircleShape,
-            color = if (state.abLoopActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 64.dp, end = 20.dp)
-        ) {
-            Text(
-                text = if (state.abLoopActive) "A–B ON" else "A–B",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (state.abLoopActive) Color.Black else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-            )
+    if (prefs.abLoopEnabled && !showImmersiveLyrics && song != null) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                onClick = { showAbLoopDialog = true },
+                shape = CircleShape,
+                color = if (state.abLoopActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 64.dp, end = 20.dp)
+            ) {
+                Text(
+                    text = if (state.abLoopActive) "A–B ON" else "A–B",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (state.abLoopActive) Color.Black else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
         }
     }
 
