@@ -5,6 +5,15 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -98,6 +107,16 @@ fun WrappedScreen(
     )
     val bgColors = gradients[slideIndex % gradients.size]
 
+    val motion = rememberInfiniteTransition(label = "wrappedMotion")
+    val orbDrift by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing), RepeatMode.Reverse),
+        label = "wrappedOrb"
+    )
+    val animMins by animateIntAsState(targetValue = report?.totalMinutes ?: 0, animationSpec = tween(1100), label = "wMins")
+    val animUnique by animateIntAsState(targetValue = report?.uniqueSongsCount ?: 0, animationSpec = tween(1100), label = "wUniq")
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -113,6 +132,20 @@ fun WrappedScreen(
             }
             .padding(20.dp)
     ) {
+        // Animated background motion graphics
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                color = Color(0xFFFF8A73).copy(alpha = 0.22f),
+                radius = size.width * (0.38f + orbDrift * 0.08f),
+                center = Offset(size.width * (0.2f + orbDrift * 0.25f), size.height * 0.28f)
+            )
+            drawCircle(
+                color = Color(0xFF9B8CFF).copy(alpha = 0.20f),
+                radius = size.width * (0.35f + (1f - orbDrift) * 0.08f),
+                center = Offset(size.width * (0.85f - orbDrift * 0.25f), size.height * 0.72f)
+            )
+        }
+
         // Top progress bars
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -173,7 +206,7 @@ fun WrappedScreen(
                             Text("Jan 1 – Dec 1 · Strictly offline", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.75f))
                         }
                         1 -> {
-                            Text("${r.totalMinutes}", style = MaterialTheme.typography.displayLarge, color = Color(0xFFFF8A73))
+                            Text("$animMins", style = MaterialTheme.typography.displayLarge, color = Color(0xFFFF8A73))
                             Text("minutes listened", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                             Text("That's ${r.equivalentDays} full days of music.", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
                         }
@@ -209,7 +242,7 @@ fun WrappedScreen(
                             Text("${r.busiestDayMinutes} minutes · Longest streak: ${r.longestStreakDays} days", style = MaterialTheme.typography.bodyLarge, color = Color.White)
                         }
                         7 -> {
-                            Text("${r.uniqueSongsCount}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF9B8CFF))
+                            Text("$animUnique", style = MaterialTheme.typography.displayLarge, color = Color(0xFF9B8CFF))
                             Text("different songs across ${r.uniqueArtistsCount} artists", style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
                         }
                         8 -> {

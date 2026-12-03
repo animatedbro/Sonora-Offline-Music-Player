@@ -91,7 +91,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -131,6 +133,11 @@ fun NowPlayingScreen(
     val statusMessage by viewModel.statusMessage.collectAsState()
     val song = state.currentSong
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    DisposableEffect(prefs.keepScreenOnNowPlaying) {
+        view.keepScreenOn = prefs.keepScreenOnNowPlaying
+        onDispose { view.keepScreenOn = false }
+    }
 
     var showQueueSheet by remember { mutableStateOf(false) }
     var showEqSheet by remember { mutableStateOf(false) }
@@ -881,30 +888,7 @@ private fun BubblyPopNowPlayingLayout(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-
-            // Bubbly Pop Live Audio Visualizer
-            Surface(
-                shape = CircleShape,
-                color = palette.primary.copy(alpha = 0.16f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
-                ) {
-                    AnimatedWaveformBars(
-                        isPlaying = state.isPlaying,
-                        barColor = palette.primary,
-                        barCount = 18,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
 
             val duration = state.durationMs.coerceAtLeast(1L)
             SonoraProgressBar(
@@ -1506,30 +1490,7 @@ private fun JapRnbNowPlayingLayout(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-
-            // Bubbly Pop Live Audio Visualizer
-            Surface(
-                shape = CircleShape,
-                color = palette.primary.copy(alpha = 0.16f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
-                ) {
-                    AnimatedWaveformBars(
-                        isPlaying = state.isPlaying,
-                        barColor = palette.primary,
-                        barCount = 18,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
 
             val duration = state.durationMs.coerceAtLeast(1L)
             SonoraProgressBar(

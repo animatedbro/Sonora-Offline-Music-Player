@@ -57,7 +57,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
 import com.sonora.player.data.preferences.ProgressBarStyle
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.sin
 import androidx.compose.ui.graphics.Brush
@@ -815,6 +824,221 @@ fun SonoraProgressBar(
                 radius = (strokePx * 0.9f).coerceAtLeast(10f),
                 center = Offset(activeEnd, cy)
             )
+        }
+    }
+}
+
+
+@Composable
+fun AlphabetFastScroller(
+    items: List<String>,
+    onScrollToIndex: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val alphabet = remember { ('A'..'Z').toList() }
+    val haptic = LocalHapticFeedback.current
+    var activeLetter by remember { mutableStateOf<Char?>(null) }
+    var columnHeightPx by remember { mutableStateOf(1) }
+
+    fun jumpToY(y: Float) {
+        val frac = (y / columnHeightPx.toFloat()).coerceIn(0f, 0.999f)
+        val letterIdx = (frac * alphabet.size).toInt().coerceIn(0, alphabet.lastIndex)
+        val letter = alphabet[letterIdx]
+        if (activeLetter != letter) {
+            activeLetter = letter
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        val exactIdx = items.indexOfFirst { it.trimStart().startsWith(letter, ignoreCase = true) }
+        val targetIdx = if (exactIdx >= 0) {
+            exactIdx
+        } else {
+            // Find nearest following letter if exact letter has no entries
+            items.indexOfFirst {
+                val c = it.trimStart().firstOrNull()?.uppercaseChar() ?: 'Z'
+                c >= letter
+            }.let { if (it >= 0) it else (items.lastIndex).coerceAtLeast(0) }
+        }
+        if (targetIdx in items.indices) {
+            onScrollToIndex(targetIdx)
+        }
+    }
+
+    Row(
+        modifier = modifier.fillMaxHeight(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        activeLetter?.let { ch ->
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                tonalElevation = 8.dp,
+                modifier = Modifier
+                    .padding(end = 10.dp)
+                    .size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = ch.toString(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(26.dp)
+                .padding(vertical = 8.dp)
+                .onSizeChanged { columnHeightPx = it.height.coerceAtLeast(1) }
+                .pointerInput(items) {
+                    detectTapGestures { offset ->
+                        jumpToY(offset.y)
+                        activeLetter = null
+                    }
+                }
+                .pointerInput(items) {
+                    detectVerticalDragGestures(
+                        onDragStart = { offset -> jumpToY(offset.y) },
+                        onVerticalDrag = { change, _ ->
+                            change.consume()
+                            jumpToY(change.position.y)
+                        },
+                        onDragEnd = { activeLetter = null },
+                        onDragCancel = { activeLetter = null }
+                    )
+                },
+            verticalArrangement = Arrangement.SpaceEvenly,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            alphabet.forEach { letter ->
+                val isActive = activeLetter == letter
+                Text(
+                    text = letter.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun EditSongMetadataDialog(
+    song: SongEntity,
+    onSave: (String, String, String, String, String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var title by remember(song.id) { mutableStateOf(song.title) }
+    var artist by remember(song.id) { mutableStateOf(song.artistName) }
+    var album by remember(song.id) { mutableStateOf(song.albumName) }
+    var genre by remember(song.id) { mutableStateOf(song.genre) }
+    var customArtUri by remember(song.id) { mutableStateOf(song.albumArtUri) }
+
+    val artPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val dir = File(context.filesDir, "custom_art").apply { mkdirs() }
+                val dest = File(dir, "song_${song.id}_${System.currentTimeMillis()}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                customArtUri = dest.toURI().toString()
+            }
+        }
+    }
+
+    val palette = rememberArtworkPalette(customArtUri)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            tonalElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                palette.primary.copy(alpha = 0.34f),
+                                palette.secondary.copy(alpha = 0.22f),
+                                MaterialTheme.colorScheme.surface
+                            )
+                        )
+                    )
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ArtworkImage(
+                        artUri = customArtUri,
+                        contentDescription = song.title,
+                        modifier = Modifier.size(64.dp),
+                        cornerRadius = 14.dp
+                    )
+                    Spacer(Modifier.size(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Edit Track Info", style = MaterialTheme.typography.headlineMedium)
+                        TextButton(
+                            onClick = { artPicker.launch(arrayOf("image/*")) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                        ) {
+                            Text("Change artwork")
+                        }
+                    }
+                }
+
+                androidx.compose.material3.OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Song name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = artist,
+                    onValueChange = { artist = it },
+                    label = { Text("Artist name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = album,
+                    onValueChange = { album = it },
+                    label = { Text("Album name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = genre,
+                    onValueChange = { genre = it },
+                    label = { Text("Genre") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    androidx.compose.material3.Button(
+                        onClick = { onSave(title, artist, album, genre, customArtUri) }
+                    ) {
+                        Text("Save")
+                    }
+                }
+            }
         }
     }
 }

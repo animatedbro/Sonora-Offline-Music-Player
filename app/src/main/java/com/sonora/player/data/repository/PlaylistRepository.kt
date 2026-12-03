@@ -44,6 +44,40 @@ class PlaylistRepository @Inject constructor(
     suspend fun createPlaylist(name: String): Long =
         playlistDao.insertPlaylist(PlaylistEntity(name = name.trim()))
 
+    suspend fun createCustomPlaylist(
+        name: String,
+        description: String,
+        coverArtUri: String?,
+        gradientIndex: Int,
+        useCollageCover: Boolean
+    ): Long = playlistDao.insertPlaylist(
+        PlaylistEntity(
+            name = name.trim(),
+            description = description.trim(),
+            coverArtUri = coverArtUri,
+            gradientIndex = gradientIndex,
+            useCollageCover = useCollageCover
+        )
+    )
+
+    suspend fun updatePlaylistCustomization(
+        playlistId: Long,
+        name: String,
+        description: String,
+        coverArtUri: String?,
+        gradientIndex: Int,
+        useCollageCover: Boolean
+    ) {
+        playlistDao.updatePlaylistCustomization(
+            playlistId = playlistId,
+            name = name.trim().ifBlank { "Playlist" },
+            description = description.trim(),
+            coverArtUri = coverArtUri,
+            gradientIndex = gradientIndex,
+            useCollageCover = useCollageCover
+        )
+    }
+
     suspend fun renamePlaylist(playlistId: Long, newName: String) {
         if (newName.isNotBlank()) playlistDao.renamePlaylist(playlistId, newName.trim())
     }

@@ -69,6 +69,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import java.io.File
+import com.sonora.player.ui.components.AlphabetFastScroller
+import com.sonora.player.ui.components.EditSongMetadataDialog
 import com.sonora.player.ui.components.SongRowItem
 import com.sonora.player.ui.util.rememberArtworkPalette
 import kotlinx.coroutines.launch
@@ -274,33 +276,20 @@ fun SongsScreen(
                     }
                 }
 
-                // A-Z Fast Scroller side index
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .padding(vertical = 12.dp, horizontal = 4.dp),
-                    verticalArrangement = Arrangement.SpaceEvenly,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    alphabet.forEach { letter ->
-                        Text(
-                            text = letter.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(horizontal = 2.dp)
-                                .combinedClickable(onClick = {
-                                    val targetIdx = filteredAndSorted.indexOfFirst {
-                                        it.title.startsWith(letter, ignoreCase = true)
-                                    }
-                                    if (targetIdx >= 0) {
-                                        scope.launch { listState.scrollToItem(targetIdx) }
-                                    }
-                                })
-                        )
-                    }
-                }
+                // Working A-Z Fast Scroller (supports drag & tap)
+                AlphabetFastScroller(
+                    items = filteredAndSorted.map {
+                        when (sortOption) {
+                            SongSortOption.ARTIST -> it.artistName
+                            SongSortOption.ALBUM -> it.albumName
+                            else -> it.title
+                        }
+                    },
+                    onScrollToIndex = { targetIdx ->
+                        scope.launch { listState.scrollToItem(targetIdx) }
+                    },
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
             }
         }
     }
@@ -327,119 +316,3 @@ fun SongsScreen(
 }
 
 
-@Composable
-private fun EditSongMetadataDialog(
-    song: SongEntity,
-    onSave: (String, String, String, String, String?) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    var title by remember(song.id) { mutableStateOf(song.title) }
-    var artist by remember(song.id) { mutableStateOf(song.artistName) }
-    var album by remember(song.id) { mutableStateOf(song.albumName) }
-    var genre by remember(song.id) { mutableStateOf(song.genre) }
-    var customArtUri by remember(song.id) { mutableStateOf(song.albumArtUri) }
-
-    val artPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                val dir = File(context.filesDir, "custom_art").apply { mkdirs() }
-                val dest = File(dir, "song_${song.id}_${System.currentTimeMillis()}.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    dest.outputStream().use { output -> input.copyTo(output) }
-                }
-                customArtUri = dest.toURI().toString()
-            }
-        }
-    }
-
-    val palette = rememberArtworkPalette(customArtUri)
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(26.dp),
-            tonalElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                palette.primary.copy(alpha = 0.34f),
-                                palette.secondary.copy(alpha = 0.22f),
-                                MaterialTheme.colorScheme.surface
-                            )
-                        )
-                    )
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ArtworkImage(
-                        artUri = customArtUri,
-                        contentDescription = song.title,
-                        modifier = Modifier.size(64.dp),
-                        cornerRadius = 14.dp
-                    )
-                    Spacer(Modifier.size(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Edit Track Info", style = MaterialTheme.typography.headlineMedium)
-                        androidx.compose.material3.TextButton(
-                            onClick = { artPicker.launch(arrayOf("image/*")) },
-                            contentPadding = PaddingValues(0.dp)
-                        ) {
-                            Text("Change artwork")
-                        }
-                    }
-                }
-
-                androidx.compose.material3.OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Song name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                androidx.compose.material3.OutlinedTextField(
-                    value = artist,
-                    onValueChange = { artist = it },
-                    label = { Text("Artist name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                androidx.compose.material3.OutlinedTextField(
-                    value = album,
-                    onValueChange = { album = it },
-                    label = { Text("Album name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                androidx.compose.material3.OutlinedTextField(
-                    value = genre,
-                    onValueChange = { genre = it },
-                    label = { Text("Genre") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    androidx.compose.material3.TextButton(onClick = onDismiss) {
-                        Text("Cancel")
-                    }
-                    Spacer(Modifier.size(8.dp))
-                    androidx.compose.material3.Button(
-                        onClick = { onSave(title, artist, album, genre, customArtUri) }
-                    ) {
-                        Text("Save")
-                    }
-                }
-            }
-        }
-    }
-}

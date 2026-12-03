@@ -1,5 +1,10 @@
 package com.sonora.player.ui.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -169,7 +174,14 @@ fun SonoraAppScaffold(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            NavHost(navController = navController, startDestination = startDestination) {
+            NavHost(
+                navController = navController,
+                startDestination = startDestination,
+                enterTransition = { fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 12 } },
+                exitTransition = { fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { -it / 16 } },
+                popEnterTransition = { fadeIn(tween(240)) + slideInHorizontally(tween(240)) { -it / 12 } },
+                popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { it / 12 } }
+            ) {
                 composable(SonoraRoute.Home.route) {
                     HomeScreen(
                         viewModel = viewModel,
@@ -177,7 +189,8 @@ fun SonoraAppScaffold(
                         onOpenInsights = { navController.navigate(SonoraRoute.Insights.route) },
                         onOpenSettings = { navController.navigate(SonoraRoute.Settings.route) },
                         onOpenWrapped = { navController.navigate(SonoraRoute.Wrapped.create(LocalDate.now().year)) },
-                        onOpenDailyPack = { navController.navigate(SonoraRoute.DailyPack.route) }
+                        onOpenDailyPack = { navController.navigate(SonoraRoute.DailyPack.route) },
+                        onOpenAlbum = { id -> navController.navigate(SonoraRoute.AlbumDetail.create(id)) }
                     )
                 }
                 composable(SonoraRoute.Reels.route) {

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sonora.player.ui.theme.AppColorScheme
+import com.sonora.player.ui.theme.AppFontStyle
 import com.sonora.player.ui.theme.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -44,7 +45,9 @@ enum class NowPlayingStyle(val label: String) {
 
 enum class HoldToBrowseStyle(val label: String) {
     DEFAULT("Default"),
-    REDESIGN("Bubbly Redesign")
+    REDESIGN("Bubbly Pop"),
+    NEON_WAVE("Neon Synthwave"),
+    EDITORIAL_POSTER("Editorial Poster")
 }
 
 enum class ArtworkMotionStyle(val label: String) {
@@ -69,6 +72,11 @@ data class UserPreferences(
     val hapticsEnabled: Boolean = true,
     val compactSongRows: Boolean = false,
     val holdToBrowseStyle: HoldToBrowseStyle = HoldToBrowseStyle.REDESIGN,
+    val appFontStyle: AppFontStyle = AppFontStyle.EDITORIAL_SERIF,
+    val showRowArtwork: Boolean = true,
+    val keepScreenOnNowPlaying: Boolean = false,
+    val shakeToSkip: Boolean = false,
+    val showTrackDuration: Boolean = true,
     val songSortOption: String = "TITLE",
     val songFilterChip: String = "ALL",
     val songsGridView: Boolean = false,
@@ -100,6 +108,11 @@ class UserPreferencesRepository @Inject constructor(
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val COMPACT_ROWS = booleanPreferencesKey("compact_song_rows")
         val HOLD_TO_BROWSE = stringPreferencesKey("hold_to_browse_style")
+        val APP_FONT_STYLE = stringPreferencesKey("app_font_style")
+        val SHOW_ROW_ARTWORK = booleanPreferencesKey("show_row_artwork")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on_now_playing")
+        val SHAKE_TO_SKIP = booleanPreferencesKey("shake_to_skip")
+        val SHOW_TRACK_DURATION = booleanPreferencesKey("show_track_duration")
         val SONG_SORT = stringPreferencesKey("song_sort_option")
         val SONG_FILTER = stringPreferencesKey("song_filter_chip")
         val SONGS_GRID = booleanPreferencesKey("songs_grid_view")
@@ -134,6 +147,12 @@ class UserPreferencesRepository @Inject constructor(
             compactSongRows = prefs[Keys.COMPACT_ROWS] ?: false,
             holdToBrowseStyle = prefs[Keys.HOLD_TO_BROWSE]?.let { runCatching { HoldToBrowseStyle.valueOf(it) }.getOrNull() }
                 ?: HoldToBrowseStyle.REDESIGN,
+            appFontStyle = prefs[Keys.APP_FONT_STYLE]?.let { runCatching { AppFontStyle.valueOf(it) }.getOrNull() }
+                ?: AppFontStyle.EDITORIAL_SERIF,
+            showRowArtwork = prefs[Keys.SHOW_ROW_ARTWORK] ?: true,
+            keepScreenOnNowPlaying = prefs[Keys.KEEP_SCREEN_ON] ?: false,
+            shakeToSkip = prefs[Keys.SHAKE_TO_SKIP] ?: false,
+            showTrackDuration = prefs[Keys.SHOW_TRACK_DURATION] ?: true,
             songSortOption = prefs[Keys.SONG_SORT] ?: "TITLE",
             songFilterChip = prefs[Keys.SONG_FILTER] ?: "ALL",
             songsGridView = prefs[Keys.SONGS_GRID] ?: false,
@@ -219,6 +238,12 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setSongsGridView(isGrid: Boolean) {
         context.dataStore.edit { it[Keys.SONGS_GRID] = isGrid }
     }
+
+    suspend fun setAppFontStyle(style: AppFontStyle) { context.dataStore.edit { it[Keys.APP_FONT_STYLE] = style.name } }
+    suspend fun setShowRowArtwork(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_ROW_ARTWORK] = enabled } }
+    suspend fun setKeepScreenOnNowPlaying(enabled: Boolean) { context.dataStore.edit { it[Keys.KEEP_SCREEN_ON] = enabled } }
+    suspend fun setShakeToSkip(enabled: Boolean) { context.dataStore.edit { it[Keys.SHAKE_TO_SKIP] = enabled } }
+    suspend fun setShowTrackDuration(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_TRACK_DURATION] = enabled } }
 
     suspend fun setHoldToBrowseStyle(style: HoldToBrowseStyle) {
         context.dataStore.edit { it[Keys.HOLD_TO_BROWSE] = style.name }

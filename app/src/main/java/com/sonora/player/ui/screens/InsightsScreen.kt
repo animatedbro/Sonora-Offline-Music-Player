@@ -4,7 +4,19 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,12 +28,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -30,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,14 +53,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonora.player.R
 import com.sonora.player.domain.stats.MonthlyInsights
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
+import com.sonora.player.ui.theme.CoralAccent
+import com.sonora.player.ui.theme.LavenderSecondary
 import com.sonora.player.ui.util.ShareHelper
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -64,146 +87,221 @@ fun InsightsScreen(
         insights = viewModel.loadMonthlyInsights(selectedMonth)
     }
 
+    val bgAnim = rememberInfiniteTransition(label = "insightsBg")
+    val drift by bgAnim.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4800, easing = LinearEasing), RepeatMode.Reverse),
+        label = "insightsDrift"
+    )
+
     val monthLabel = selectedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.insights_title), style = MaterialTheme.typography.headlineLarge) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-                }
-            },
-            actions = {
-                insights?.let { data ->
-                    IconButton(onClick = {
-                        val bmp = renderInsightsCardBitmap(data, monthLabel)
-                        ShareHelper.shareBitmapAsPng(context, bmp, "sonora_insights_${data.monthKey}.png", "Sonora Insights — $monthLabel")
-                    }) {
-                        Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share_as_image))
-                    }
-                }
-            }
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { selectedMonth = selectedMonth.minusMonths(1) }) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month")
-            }
-            Text(monthLabel, style = MaterialTheme.typography.headlineMedium)
-            IconButton(
-                onClick = { if (selectedMonth.isBefore(YearMonth.now())) selectedMonth = selectedMonth.plusMonths(1) },
-                enabled = selectedMonth.isBefore(YearMonth.now())
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month")
-            }
-        }
-
-        val data = insights
-        if (data == null || data.totalMinutes == 0 && data.topSongs.isEmpty()) {
-            EmptyStateView(
-                title = "No listening stats for $monthLabel",
-                subtitle = "Play songs for at least 30 seconds to build your monthly gallery.",
-                modifier = Modifier.weight(1f)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        CoralAccent.copy(alpha = 0.22f),
+                        LavenderSecondary.copy(alpha = 0.14f),
+                        MaterialTheme.colorScheme.background
+                    )
+                )
             )
-            return@Column
+    ) {
+        // Animated drifting bubbly gradient orbs
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                color = CoralAccent.copy(alpha = 0.18f),
+                radius = size.width * 0.45f,
+                center = Offset(size.width * (0.15f + drift * 0.16f), size.height * 0.16f)
+            )
+            drawCircle(
+                color = LavenderSecondary.copy(alpha = 0.16f),
+                radius = size.width * 0.40f,
+                center = Offset(size.width * (0.88f - drift * 0.14f), size.height * 0.48f)
+            )
         }
 
-        LazyColumn(
-            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile("Minutes", "${data.totalMinutes}", Modifier.weight(1f))
-                    StatTile("Unique Songs", "${data.uniqueSongsCount}", Modifier.weight(1f))
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile("Most Active", data.mostActiveDayLabel, Modifier.weight(1f))
-                    StatTile("Peak Hour", "${data.peakListeningHour}:00", Modifier.weight(1f))
-                }
-            }
-
-            if (data.topSongs.isNotEmpty()) {
-                item {
-                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Top 5 Songs", style = MaterialTheme.typography.headlineMedium)
-                            data.topSongs.forEachIndexed { idx, s ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "${idx + 1}",
-                                        style = MaterialTheme.typography.displayMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.width(34.dp)
-                                    )
-                                    ArtworkImage(s.artUri, s.title, modifier = Modifier.size(44.dp), cornerRadius = 10.dp)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(s.title, style = MaterialTheme.typography.titleMedium)
-                                        Text("${s.artistName} · ${s.playCount} plays · ${s.minutesListened}m", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = { Text(stringResource(R.string.insights_title), style = MaterialTheme.typography.headlineLarge, fontFamily = FontFamily.Serif) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    }
+                },
+                actions = {
+                    insights?.let { data ->
+                        IconButton(onClick = {
+                            val bmp = renderInsightsCardBitmap(data, monthLabel)
+                            ShareHelper.shareBitmapAsPng(context, bmp, "sonora_insights_${data.monthKey}.png", "Sonora Insights — $monthLabel")
+                        }) {
+                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share_as_image))
                         }
                     }
-                }
-            }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            )
 
-            if (data.topArtists.isNotEmpty()) {
-                item {
-                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Top 5 Artists", style = MaterialTheme.typography.headlineMedium)
-                            data.topArtists.forEachIndexed { idx, a ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${idx + 1}", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.width(34.dp))
-                                    Column {
-                                        Text(a.artistName, style = MaterialTheme.typography.titleMedium)
-                                        Text("${a.playCount} plays · ${a.minutesListened} min", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (data.topGenres.isNotEmpty()) {
-                item {
-                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Top 5 Genres", style = MaterialTheme.typography.headlineMedium)
-                            data.topGenres.forEachIndexed { idx, g ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${idx + 1}", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(34.dp))
-                                    Text("${g.genre} · ${g.minutesListened} min", style = MaterialTheme.typography.titleMedium)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                FilledTonalButton(
-                    onClick = {
-                        val bmp = renderInsightsCardBitmap(data, monthLabel)
-                        ShareHelper.shareBitmapAsPng(context, bmp, "sonora_insights_${data.monthKey}.png", "Sonora Insights — $monthLabel")
-                    },
-                    modifier = Modifier.fillMaxWidth()
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.share_as_image))
+                    IconButton(onClick = { selectedMonth = selectedMonth.minusMonths(1) }) {
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month")
+                    }
+                    Text(monthLabel, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif)
+                    IconButton(
+                        onClick = { if (selectedMonth.isBefore(YearMonth.now())) selectedMonth = selectedMonth.plusMonths(1) },
+                        enabled = selectedMonth.isBefore(YearMonth.now())
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month")
+                    }
+                }
+            }
+
+            val data = insights
+            if (data == null || data.totalMinutes == 0 && data.topSongs.isEmpty()) {
+                EmptyStateView(
+                    title = "No listening stats for $monthLabel",
+                    subtitle = "Play songs for at least 30 seconds to build your monthly gallery.",
+                    modifier = Modifier.weight(1f)
+                )
+                return@Column
+            }
+
+            // Animated counting KPIs
+            val animatedMins by animateIntAsState(targetValue = data.totalMinutes, animationSpec = tween(900), label = "animMins")
+            val animatedUnique by animateIntAsState(targetValue = data.uniqueSongsCount, animationSpec = tween(900), label = "animUnique")
+
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BubblyStatTile("MINUTES", "$animatedMins", listOf(CoralAccent, LavenderSecondary), Modifier.weight(1f))
+                        BubblyStatTile("UNIQUE SONGS", "$animatedUnique", listOf(LavenderSecondary, Color(0xFF77C9A4)), Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BubblyStatTile("MOST ACTIVE", data.mostActiveDayLabel, listOf(Color(0xFFF3A6B8), CoralAccent), Modifier.weight(1f))
+                        BubblyStatTile("PEAK HOUR", "${data.peakListeningHour}:00", listOf(Color(0xFF77C9A4), LavenderSecondary), Modifier.weight(1f))
+                    }
+                }
+
+                if (data.topSongs.isNotEmpty()) {
+                    item {
+                        val maxScore = data.topSongs.maxOfOrNull { it.score }?.coerceAtLeast(0.01) ?: 1.0
+                        Surface(
+                            shape = RoundedCornerShape(30.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                            border = BorderStroke(1.5.dp, CoralAccent.copy(alpha = 0.4f))
+                        ) {
+                            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Text("Top 5 Songs", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif)
+                                data.topSongs.forEachIndexed { idx, s ->
+                                    val barFraction by animateFloatAsState(
+                                        targetValue = (s.score / maxScore).toFloat().coerceIn(0.15f, 1f),
+                                        animationSpec = tween(700 + idx * 120),
+                                        label = "songBar_$idx"
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("${idx + 1}", style = MaterialTheme.typography.displayMedium, color = CoralAccent, modifier = Modifier.width(34.dp))
+                                            ArtworkImage(s.artUri, s.title, modifier = Modifier.size(46.dp), cornerRadius = 12.dp)
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(s.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                                Text("${s.artistName} · ${s.playCount} plays · ${s.minutesListened}m", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(barFraction)
+                                                .height(6.dp)
+                                                .clip(CircleShape)
+                                                .background(Brush.horizontalGradient(listOf(CoralAccent, LavenderSecondary)))
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (data.topArtists.isNotEmpty()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(30.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                            border = BorderStroke(1.5.dp, LavenderSecondary.copy(alpha = 0.4f))
+                        ) {
+                            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("Top 5 Artists", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif)
+                                data.topArtists.forEachIndexed { idx, a ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${idx + 1}", style = MaterialTheme.typography.displayMedium, color = LavenderSecondary, modifier = Modifier.width(34.dp))
+                                        Column {
+                                            Text(a.artistName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                            Text("${a.playCount} plays · ${a.minutesListened} min", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (data.topGenres.isNotEmpty()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(30.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                            border = BorderStroke(1.5.dp, CoralAccent.copy(alpha = 0.3f))
+                        ) {
+                            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Top 5 Genres", style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif)
+                                data.topGenres.forEachIndexed { idx, g ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${idx + 1}", style = MaterialTheme.typography.headlineLarge, color = CoralAccent, modifier = Modifier.width(34.dp))
+                                        Text("${g.genre} · ${g.minutesListened} min", style = MaterialTheme.typography.titleMedium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    FilledTonalButton(
+                        onClick = {
+                            val bmp = renderInsightsCardBitmap(data, monthLabel)
+                            ShareHelper.shareBitmapAsPng(context, bmp, "sonora_insights_${data.monthKey}.png", "Sonora Insights — $monthLabel")
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = CoralAccent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, tint = Color.Black)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.share_as_image), color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -211,16 +309,26 @@ fun InsightsScreen(
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+private fun BubblyStatTile(
+    label: String,
+    value: String,
+    gradient: List<Color>,
+    modifier: Modifier = Modifier
+) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+        border = BorderStroke(1.5.dp, gradient[0].copy(alpha = 0.45f)),
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier
+                .background(Brush.linearGradient(gradient.map { it.copy(alpha = 0.16f) }))
+                .padding(16.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = gradient[0], fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            Text(value, style = MaterialTheme.typography.headlineMedium)
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif)
         }
     }
 }

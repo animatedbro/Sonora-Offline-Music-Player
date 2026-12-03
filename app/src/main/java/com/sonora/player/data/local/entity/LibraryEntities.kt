@@ -47,6 +47,10 @@ data class GenreAliasEntity(
 data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+    val description: String = "",
+    val coverArtUri: String? = null,
+    val gradientIndex: Int = 0,
+    val useCollageCover: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

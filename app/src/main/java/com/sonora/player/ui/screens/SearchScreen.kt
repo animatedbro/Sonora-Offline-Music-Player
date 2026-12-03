@@ -49,6 +49,8 @@ import com.sonora.player.data.local.entity.PlaybackSource
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
+import com.sonora.player.data.local.entity.SongEntity
+import com.sonora.player.ui.components.EditSongMetadataDialog
 import com.sonora.player.ui.components.SongRowItem
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -62,6 +64,7 @@ fun SearchScreen(
     onOpenPlaylist: (Long) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var editTargetSong by remember { mutableStateOf<SongEntity?>(null) }
     val recentSearches by viewModel.recentSearches.collectAsState()
     val likedIds by viewModel.likedSongIds.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
@@ -234,7 +237,8 @@ fun SearchScreen(
                                 onPlayNext = { viewModel.playbackController.playNextInQueue(song) },
                                 onAddToQueue = { viewModel.playbackController.addToQueue(song) },
                                 onAddToPlaylist = {},
-                                onHideSong = { viewModel.hideSong(song.id) }
+                                onHideSong = { viewModel.hideSong(song.id) },
+                                onEditSong = { editTargetSong = song }
                             )
                         }
                     }
@@ -291,5 +295,16 @@ fun SearchScreen(
                 }
             }
         }
+    }
+
+    editTargetSong?.let { target ->
+        EditSongMetadataDialog(
+            song = target,
+            onSave = { title, artist, album, genre, artUri ->
+                viewModel.updateSongMetadata(target.id, title, artist, album, genre, artUri)
+                editTargetSong = null
+            },
+            onDismiss = { editTargetSong = null }
+        )
     }
 }

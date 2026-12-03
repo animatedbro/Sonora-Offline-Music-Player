@@ -29,6 +29,7 @@ import com.sonora.player.domain.stats.WrappedReport
 import com.sonora.player.playback.PlaybackController
 import com.sonora.player.playback.PlaybackUiState
 import com.sonora.player.ui.theme.AppColorScheme
+import com.sonora.player.ui.theme.AppFontStyle
 import com.sonora.player.ui.theme.ThemeMode
 import com.sonora.player.ui.util.SearchMatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -69,8 +70,16 @@ class SonoraMainViewModel @Inject constructor(
     val recentlyAdded: StateFlow<List<SongEntity>> = musicRepository.observeRecentlyAdded(12)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val recentlyPlayed: StateFlow<List<SongEntity>> = musicRepository.observeRecentlyPlayed(12)
+    val recentlyPlayed: StateFlow<List<SongEntity>> = musicRepository.observeRecentlyPlayed(24)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentlyListenedAlbums: StateFlow<List<AlbumEntity>> = combine(
+        recentlyPlayed,
+        musicRepository.observeAlbums()
+    ) { recentSongs, allAlbums ->
+        val albumById = allAlbums.associateBy { it.id }
+        recentSongs.mapNotNull { albumById[it.albumId] }.distinctBy { it.id }.take(10)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val likedSongIds: StateFlow<Set<Long>> = musicRepository.observeLikedSongIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
@@ -261,6 +270,31 @@ class SonoraMainViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.addSongToPlaylist(playlistId, songId) }
     }
 
+    fun createCustomPlaylist(
+        name: String,
+        description: String,
+        coverArtUri: String?,
+        gradientIndex: Int,
+        useCollageCover: Boolean
+    ) {
+        viewModelScope.launch {
+            playlistRepository.createCustomPlaylist(name, description, coverArtUri, gradientIndex, useCollageCover)
+        }
+    }
+
+    fun updatePlaylistCustomization(
+        playlistId: Long,
+        name: String,
+        description: String,
+        coverArtUri: String?,
+        gradientIndex: Int,
+        useCollageCover: Boolean
+    ) {
+        viewModelScope.launch {
+            playlistRepository.updatePlaylistCustomization(playlistId, name, description, coverArtUri, gradientIndex, useCollageCover)
+        }
+    }
+
     fun renamePlaylist(playlistId: Long, newName: String) {
         viewModelScope.launch { playlistRepository.renamePlaylist(playlistId, newName) }
     }
@@ -409,6 +443,11 @@ class SonoraMainViewModel @Inject constructor(
     fun setHapticsEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setHapticsEnabled(enabled) } }
     fun setCompactSongRows(enabled: Boolean) { viewModelScope.launch { prefsRepo.setCompactSongRows(enabled) } }
     fun setHoldToBrowseStyle(style: HoldToBrowseStyle) { viewModelScope.launch { prefsRepo.setHoldToBrowseStyle(style) } }
+    fun setAppFontStyle(style: AppFontStyle) { viewModelScope.launch { prefsRepo.setAppFontStyle(style) } }
+    fun setShowRowArtwork(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowRowArtwork(enabled) } }
+    fun setKeepScreenOnNowPlaying(enabled: Boolean) { viewModelScope.launch { prefsRepo.setKeepScreenOnNowPlaying(enabled) } }
+    fun setShakeToSkip(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShakeToSkip(enabled) } }
+    fun setShowTrackDuration(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowTrackDuration(enabled) } }
     fun setMinDurationSec(sec: Int) { viewModelScope.launch { prefsRepo.setMinDurationSec(sec) } }
     fun setReelsStartFromHighlight(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsStartFromHighlight(enabled) } }
     fun setCrossfadeSec(sec: Int) { viewModelScope.launch { prefsRepo.setCrossfadeSec(sec) } }

@@ -67,6 +67,7 @@ import com.sonora.player.data.preferences.NowPlayingStyle
 import com.sonora.player.data.preferences.ProgressBarStyle
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.theme.AppColorScheme
+import com.sonora.player.ui.theme.AppFontStyle
 import com.sonora.player.ui.theme.ThemeMode
 import java.time.LocalDate
 
@@ -302,6 +303,29 @@ fun SettingsScreen(
                                         checked = prefs.hapticsEnabled,
                                         onCheckedChange = { viewModel.setHapticsEnabled(it) }
                                     )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Typography style", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        AppFontStyle.entries.forEach { font ->
+                                            FilterChip(
+                                                selected = prefs.appFontStyle == font,
+                                                onClick = { viewModel.setAppFontStyle(font) },
+                                                label = { Text(font.label) }
+                                            )
+                                        }
+                                    }
+                                    SettingToggleRow(
+                                        title = "Show album art in song lists",
+                                        subtitle = "Display cover thumbnails beside every track",
+                                        checked = prefs.showRowArtwork,
+                                        onCheckedChange = { viewModel.setShowRowArtwork(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Show track duration in lists",
+                                        subtitle = "Display song length under track titles",
+                                        checked = prefs.showTrackDuration,
+                                        onCheckedChange = { viewModel.setShowTrackDuration(it) }
+                                    )
                                     SettingToggleRow(
                                         title = "Compact song rows",
                                         subtitle = "Show more tracks on screen at once",
@@ -358,6 +382,18 @@ fun SettingsScreen(
                                         subtitle = "Apply gentle loudness balancing",
                                         checked = prefs.replayGainEnabled,
                                         onCheckedChange = { viewModel.setReplayGain(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Keep screen on in Now Playing",
+                                        subtitle = "Prevent display sleep while viewing lyrics or artwork",
+                                        checked = prefs.keepScreenOnNowPlaying,
+                                        onCheckedChange = { viewModel.setKeepScreenOnNowPlaying(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Shake to skip track",
+                                        subtitle = "Gently shake your phone to jump to the next song",
+                                        checked = prefs.shakeToSkip,
+                                        onCheckedChange = { viewModel.setShakeToSkip(it) }
                                     )
                                 }
                             }

@@ -3,7 +3,13 @@ package com.sonora.player
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
+import kotlin.math.sqrt
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +40,25 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val viewModel: SonoraMainViewModel by viewModels()
+    private var sensorManager: SensorManager? = null
+    private var lastShakeTimeMs: Long = 0L
+
+    private val shakeListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (!viewModel.preferences.value.shakeToSkip) return
+            val gForce = sqrt(
+                event.values[0] * event.values[0] +
+                event.values[1] * event.values[1] +
+                event.values[2] * event.values[2]
+            ) / SensorManager.GRAVITY_EARTH
+            val now = System.currentTimeMillis()
+            if (gForce > 2.35f && now - lastShakeTimeMs > 1200L) {
+                lastShakeTimeMs = now
+                viewModel.playbackController.skipNext()
+            }
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,7 +77,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            SonoraTheme(themeMode = prefs.themeMode, appColorScheme = prefs.appColorScheme) {
+            SonoraTheme(themeMode = prefs.themeMode, appColorScheme = prefs.appColorScheme, appFontStyle = prefs.appFontStyle) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -89,11 +114,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { accel ->
+            sensorManager?.registerListener(shakeListener, accel, SensorManager.SENSOR_DELAY_UI)
+        }
         viewModel.checkReelsReshuffleOnForeground()
     }
 
     override fun onStop() {
         super.onStop()
+        sensorManager?.unregisterListener(shakeListener)
         viewModel.onAppBackgrounded()
     }
 

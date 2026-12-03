@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 
 enum class ThemeMode {
     SYSTEM, DARK, LIGHT
@@ -12,7 +14,13 @@ enum class ThemeMode {
 
 enum class AppColorScheme(val label: String) {
     DEFAULT("Default"),
+    BUBBLY_ART_POP("Bubbly Art Pop"),
     PERSONA_5_ROYAL("Persona 5 Royal")
+}
+
+enum class AppFontStyle(val label: String) {
+    EDITORIAL_SERIF("Editorial Serif"),
+    MODERN_SANS("Modern Sans")
 }
 
 private val DarkColorScheme = darkColorScheme(
@@ -52,6 +60,46 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = PaperSurfaceElevated,
     onSurfaceVariant = PaperTextSecondary,
     outline = PaperOutline,
+    error = RoseError
+)
+
+private val BubblyPopDarkColorScheme = darkColorScheme(
+    primary = BubblyPink,
+    onPrimary = BubblyPlum,
+    primaryContainer = BubblySurfaceElevated,
+    onPrimaryContainer = BubblyWhite,
+    secondary = BubblyMint,
+    onSecondary = BubblyPlum,
+    secondaryContainer = BubblySurfaceElevated,
+    onSecondaryContainer = BubblyWhite,
+    tertiary = BubblyTangerine,
+    background = BubblyPlum,
+    onBackground = BubblyWhite,
+    surface = BubblySurface,
+    onSurface = BubblyWhite,
+    surfaceVariant = BubblySurfaceElevated,
+    onSurfaceVariant = Color(0xFFCBBEE6),
+    outline = BubblyPink,
+    error = RoseError
+)
+
+private val BubblyPopLightColorScheme = lightColorScheme(
+    primary = BubblyPinkMuted,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFE5EF),
+    onPrimaryContainer = PaperTextPrimary,
+    secondary = BubblyMintMuted,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE0FAF4),
+    onSecondaryContainer = PaperTextPrimary,
+    tertiary = BubblyTangerine,
+    background = BubblyWhite,
+    onBackground = PaperTextPrimary,
+    surface = Color.White,
+    onSurface = PaperTextPrimary,
+    surfaceVariant = Color(0xFFF6ECF2),
+    onSurfaceVariant = PaperTextSecondary,
+    outline = BubblyPinkMuted,
     error = RoseError
 )
 
@@ -99,6 +147,7 @@ private val P5RoyalLightColorScheme = lightColorScheme(
 fun SonoraTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     appColorScheme: AppColorScheme = AppColorScheme.DEFAULT,
+    appFontStyle: AppFontStyle = AppFontStyle.EDITORIAL_SERIF,
     content: @Composable () -> Unit
 ) {
     val useDark = when (themeMode) {
@@ -108,11 +157,19 @@ fun SonoraTheme(
     }
     val colors = when (appColorScheme) {
         AppColorScheme.DEFAULT -> if (useDark) DarkColorScheme else LightColorScheme
+        AppColorScheme.BUBBLY_ART_POP -> if (useDark) BubblyPopDarkColorScheme else BubblyPopLightColorScheme
         AppColorScheme.PERSONA_5_ROYAL -> if (useDark) P5RoyalDarkColorScheme else P5RoyalLightColorScheme
     }
     MaterialTheme(
         colorScheme = colors,
-        typography = SonoraTypography,
+        typography = if (appFontStyle == AppFontStyle.MODERN_SANS) {
+            SonoraTypography.copy(
+                displayLarge = SonoraTypography.displayLarge.copy(fontFamily = FontFamily.SansSerif),
+                displayMedium = SonoraTypography.displayMedium.copy(fontFamily = FontFamily.SansSerif),
+                headlineLarge = SonoraTypography.headlineLarge.copy(fontFamily = FontFamily.SansSerif),
+                headlineMedium = SonoraTypography.headlineMedium.copy(fontFamily = FontFamily.SansSerif)
+            )
+        } else SonoraTypography,
         shapes = SonoraShapes,
         content = content
     )

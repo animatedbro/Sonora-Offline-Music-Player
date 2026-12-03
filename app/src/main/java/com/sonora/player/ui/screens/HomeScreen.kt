@@ -1,7 +1,19 @@
 package com.sonora.player.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,12 +77,14 @@ fun HomeScreen(
     onOpenInsights: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenWrapped: () -> Unit,
-    onOpenDailyPack: () -> Unit
+    onOpenDailyPack: () -> Unit,
+    onOpenAlbum: (Long) -> Unit
 ) {
     val allSongs by viewModel.allSongs.collectAsState()
     val dailyFive by viewModel.dailyFive.collectAsState()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsState()
-    val recentlyAdded by viewModel.recentlyAdded.collectAsState()
+    val recentlyListenedAlbums by viewModel.recentlyListenedAlbums.collectAsState()
+    val haptic = LocalHapticFeedback.current
     val monthInsights by viewModel.currentMonthInsights.collectAsState()
     val isScanning by viewModel.isScanning.collectAsState()
     val isWrappedUnlocked = viewModel.isWrappedUnlocked()
@@ -332,16 +346,55 @@ fun HomeScreen(
                 }
             }
 
-            // Recently added
-            if (recentlyAdded.isNotEmpty()) {
+            // Recently listened albums
+            if (recentlyListenedAlbums.isNotEmpty()) {
                 item {
-                    HorizontalSongStrip(
-                        title = stringResource(R.string.recently_added),
-                        songs = recentlyAdded,
-                        onSongClick = { idx ->
-                            viewModel.playbackController.playSongs(recentlyAdded, idx, PlaybackSource.QUEUE)
+                    Column {
+                        Text(
+                            text = "Recently listened albums",
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(recentlyListenedAlbums, key = { it.id }) { album ->
+                                val albumSongs by viewModel.observeSongsByAlbum(album.id).collectAsState(initial = emptyList())
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .width(148.dp)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (albumSongs.isNotEmpty()) {
+                                                    viewModel.playbackController.playSongs(albumSongs, 0, PlaybackSource.QUEUE)
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                onOpenAlbum(album.id)
+                                            }
+                                        )
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        ArtworkImage(
+                                            artUri = album.artUri,
+                                            contentDescription = album.title,
+                                            modifier = Modifier.size(128.dp),
+                                            cornerRadius = 14.dp
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(album.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(album.artistName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
                         }
-                    )
+                    }
                 }
             }
         }
