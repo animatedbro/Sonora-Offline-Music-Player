@@ -372,6 +372,14 @@ fun MiniPlayerBar(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    AnimatedWaveformBars(
+                        isPlaying = playbackState.isPlaying,
+                        barColor = palette.primary,
+                        barCount = 5,
+                        modifier = Modifier
+                            .size(width = 26.dp, height = 18.dp)
+                            .padding(end = 8.dp)
+                    )
                     Surface(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

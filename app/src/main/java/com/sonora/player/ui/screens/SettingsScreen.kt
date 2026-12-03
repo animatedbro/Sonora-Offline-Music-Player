@@ -2,9 +2,15 @@ package com.sonora.player.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,28 +18,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.FilterChip
-import com.sonora.player.data.preferences.ArtworkCornerStyle
-import com.sonora.player.data.preferences.ArtworkMotionStyle
-import com.sonora.player.data.preferences.HoldToBrowseStyle
-import com.sonora.player.data.preferences.NowPlayingStyle
-import com.sonora.player.data.preferences.ProgressBarStyle
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.FolderSpecial
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,13 +53,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.sonora.player.R
+import com.sonora.player.data.preferences.ArtworkCornerStyle
+import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.HoldToBrowseStyle
+import com.sonora.player.data.preferences.NowPlayingStyle
+import com.sonora.player.data.preferences.ProgressBarStyle
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.theme.AppColorScheme
 import com.sonora.player.ui.theme.ThemeMode
 import java.time.LocalDate
+
+private enum class SettingsFolder(val title: String, val subtitle: String) {
+    HUB("Settings", "Customize every detail"),
+    PERSONALIZATION("Personalization", "Themes, player styles, progress bars & motion"),
+    LIBRARY_PLAYBACK("Library & Playback", "Rescan, pack opening, crossfade & ReplayGain"),
+    CURATION_DATA("Curation & Data", "Hidden tracks, genre merges & local backups"),
+    WRAPPED("Wrapped", "Preview & replay your annual music stories")
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -63,6 +91,7 @@ fun SettingsScreen(
     val archivedYears by viewModel.archivedWrappedYears.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
 
+    var currentFolder by remember { mutableStateOf(SettingsFolder.HUB) }
     var showHiddenDialog by remember { mutableStateOf(false) }
     var showGenreMergeDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -75,195 +104,312 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.importBackup(it) } }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineLarge) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-                }
-            }
-        )
-
-        statusMessage?.let { msg ->
-            Text(
-                text = msg,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
+                        MaterialTheme.colorScheme.background
+                    )
+                )
             )
-        }
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (currentFolder == SettingsFolder.HUB) stringResource(R.string.settings_title) else currentFolder.title,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontFamily = FontFamily.Serif
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = {
+                        if (currentFolder == SettingsFolder.HUB) onBack()
+                        else currentFolder = SettingsFolder.HUB
+                    }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            )
 
-        LazyColumn(
-            contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 120.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            item {
-                Text("Personalization", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(10.dp))
-                Text("Theme", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = prefs.themeMode == mode,
-                            onClick = { viewModel.setThemeMode(mode) },
-                            label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Spacer(Modifier.height(10.dp))
-                Text("App color scheme", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppColorScheme.entries.forEach { scheme ->
-                        FilterChip(
-                            selected = prefs.appColorScheme == scheme,
-                            onClick = { viewModel.setAppColorScheme(scheme) },
-                            label = { Text(scheme.label) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Hold to browse redesign", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HoldToBrowseStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = prefs.holdToBrowseStyle == style,
-                            onClick = { viewModel.setHoldToBrowseStyle(style) },
-                            label = { Text(style.label) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Now Playing screen style", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NowPlayingStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = prefs.nowPlayingStyle == style,
-                            onClick = { viewModel.setNowPlayingStyle(style) },
-                            label = { Text(style.label) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Progress bar style", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProgressBarStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = prefs.progressBarStyle == style,
-                            onClick = { viewModel.setProgressBarStyle(style) },
-                            label = { Text(style.label) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Album art corners", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ArtworkCornerStyle.entries.forEach { corner ->
-                        FilterChip(
-                            selected = prefs.artworkCornerStyle == corner,
-                            onClick = { viewModel.setArtworkCornerStyle(corner) },
-                            label = { Text(corner.label) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Album art motion", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ArtworkMotionStyle.entries.forEach { motion ->
-                        FilterChip(
-                            selected = prefs.artworkMotionStyle == motion,
-                            onClick = { viewModel.setArtworkMotionStyle(motion) },
-                            label = { Text(motion.label) }
-                        )
-                    }
-                }
-                SettingToggleRow(
-                    title = "Haptic feedback",
-                    subtitle = "Subtle vibration on play, pause, and likes",
-                    checked = prefs.hapticsEnabled,
-                    onCheckedChange = { viewModel.setHapticsEnabled(it) }
-                )
-                SettingToggleRow(
-                    title = "Compact song rows",
-                    subtitle = "Show more tracks on screen at once",
-                    checked = prefs.compactSongRows,
-                    onCheckedChange = { viewModel.setCompactSongRows(it) }
-                )
-            }
-
-            item {
-                Text("Library & Playback", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
-                SettingRow("Rescan library", "Incremental MediaStore & metadata scan") {
-                    viewModel.onPermissionGrantedAndScan(forceFull = true)
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Ignore tracks shorter than ${prefs.minDurationSec}s", style = MaterialTheme.typography.titleMedium)
-                Slider(
-                    value = prefs.minDurationSec.toFloat(),
-                    onValueChange = { viewModel.setMinDurationSec(it.toInt()) },
-                    valueRange = 0f..60f
-                )
-                SettingToggleRow(
-                    title = "Daily Five card pack opening",
-                    subtitle = "Open a 5-song card pack once a day at midnight",
-                    checked = prefs.dailyPackEnabled,
-                    onCheckedChange = { viewModel.setDailyPackEnabled(it) }
-                )
-                SettingToggleRow(
-                    title = "Reels: start from highlight",
-                    subtitle = "Skip the first 28% when autoplaying in Reels",
-                    checked = prefs.reelsStartFromHighlight,
-                    onCheckedChange = { viewModel.setReelsStartFromHighlight(it) }
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("Crossfade: ${prefs.crossfadeSec}s", style = MaterialTheme.typography.titleMedium)
-                Slider(
-                    value = prefs.crossfadeSec.toFloat(),
-                    onValueChange = { viewModel.setCrossfadeSec(it.toInt()) },
-                    valueRange = 0f..12f
-                )
-                SettingToggleRow(
-                    title = "Volume normalization (ReplayGain)",
-                    subtitle = "Apply gentle loudness balancing",
-                    checked = prefs.replayGainEnabled,
-                    onCheckedChange = { viewModel.setReplayGain(it) }
-                )
-            }
-
-            item {
-                Text("Curation & Data", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
-                SettingRow("Hidden songs (${hiddenSongs.size})", "Restore tracks you hid") { showHiddenDialog = true }
-                SettingRow("Merge or rename genres", "Combine duplicate genre tags") { showGenreMergeDialog = true }
-                SettingRow("Export local JSON backup", "Save playlists, likes, and listening history") {
-                    exportLauncher.launch("sonora_backup_${LocalDate.now()}.json")
-                }
-                SettingRow("Import local JSON backup", "Restore from a previous Sonora JSON file") {
-                    importLauncher.launch(arrayOf("application/json"))
-                }
-                SettingRow("Clear listening history", "Reset Insights and play_events") {
-                    viewModel.clearListeningHistory()
+            statusMessage?.let { msg ->
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
                 }
             }
 
-            item {
-                Text("Wrapped", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
-                SettingRow("Preview Wrapped now", "Test and replay ${LocalDate.now().year} Wrapped anytime") {
-                    onPreviewWrapped(LocalDate.now().year)
-                }
-                archivedYears.forEach { yr ->
-                    SettingRow("Replay $yr Wrapped", "Saved in your offline archive") {
-                        onPreviewWrapped(yr)
+            AnimatedContent(targetState = currentFolder, label = "settingsFolder") { folder ->
+                when (folder) {
+                    SettingsFolder.HUB -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                BubblyFolderCard(
+                                    title = SettingsFolder.PERSONALIZATION.title,
+                                    subtitle = SettingsFolder.PERSONALIZATION.subtitle,
+                                    icon = Icons.Rounded.Palette,
+                                    accent = MaterialTheme.colorScheme.primary,
+                                    onClick = { currentFolder = SettingsFolder.PERSONALIZATION }
+                                )
+                            }
+                            item {
+                                BubblyFolderCard(
+                                    title = SettingsFolder.LIBRARY_PLAYBACK.title,
+                                    subtitle = SettingsFolder.LIBRARY_PLAYBACK.subtitle,
+                                    icon = Icons.Rounded.LibraryMusic,
+                                    accent = MaterialTheme.colorScheme.secondary,
+                                    onClick = { currentFolder = SettingsFolder.LIBRARY_PLAYBACK }
+                                )
+                            }
+                            item {
+                                BubblyFolderCard(
+                                    title = SettingsFolder.CURATION_DATA.title,
+                                    subtitle = SettingsFolder.CURATION_DATA.subtitle,
+                                    icon = Icons.Rounded.FolderSpecial,
+                                    accent = MaterialTheme.colorScheme.tertiary,
+                                    onClick = { currentFolder = SettingsFolder.CURATION_DATA }
+                                )
+                            }
+                            item {
+                                BubblyFolderCard(
+                                    title = SettingsFolder.WRAPPED.title,
+                                    subtitle = SettingsFolder.WRAPPED.subtitle,
+                                    icon = Icons.Rounded.AutoAwesome,
+                                    accent = MaterialTheme.colorScheme.primary,
+                                    onClick = { currentFolder = SettingsFolder.WRAPPED }
+                                )
+                            }
+                            item {
+                                BubblyFolderCard(
+                                    title = "About Sonora",
+                                    subtitle = "100% offline · zero internet permission",
+                                    icon = Icons.Rounded.Info,
+                                    accent = MaterialTheme.colorScheme.secondary,
+                                    onClick = { showAboutDialog = true }
+                                )
+                            }
+                        }
                     }
-                }
-            }
 
-            item {
-                SettingRow("About Sonora", "100% offline · zero internet permission") {
-                    showAboutDialog = true
+                    SettingsFolder.PERSONALIZATION -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                BubblySettingCard {
+                                    Text("Theme", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ThemeMode.entries.forEach { mode ->
+                                            FilterChip(
+                                                selected = prefs.themeMode == mode,
+                                                onClick = { viewModel.setThemeMode(mode) },
+                                                label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("App color scheme", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        AppColorScheme.entries.forEach { scheme ->
+                                            FilterChip(
+                                                selected = prefs.appColorScheme == scheme,
+                                                onClick = { viewModel.setAppColorScheme(scheme) },
+                                                label = { Text(scheme.label) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                BubblySettingCard {
+                                    Text("Now Playing screen style", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        NowPlayingStyle.entries.forEach { style ->
+                                            FilterChip(
+                                                selected = prefs.nowPlayingStyle == style,
+                                                onClick = { viewModel.setNowPlayingStyle(style) },
+                                                label = { Text(style.label) }
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Hold to browse redesign", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        HoldToBrowseStyle.entries.forEach { style ->
+                                            FilterChip(
+                                                selected = prefs.holdToBrowseStyle == style,
+                                                onClick = { viewModel.setHoldToBrowseStyle(style) },
+                                                label = { Text(style.label) }
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Progress bar style", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ProgressBarStyle.entries.forEach { style ->
+                                            FilterChip(
+                                                selected = prefs.progressBarStyle == style,
+                                                onClick = { viewModel.setProgressBarStyle(style) },
+                                                label = { Text(style.label) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                BubblySettingCard {
+                                    Text("Album art corners", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ArtworkCornerStyle.entries.forEach { corner ->
+                                            FilterChip(
+                                                selected = prefs.artworkCornerStyle == corner,
+                                                onClick = { viewModel.setArtworkCornerStyle(corner) },
+                                                label = { Text(corner.label) }
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Album art motion", style = MaterialTheme.typography.titleMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ArtworkMotionStyle.entries.forEach { motion ->
+                                            FilterChip(
+                                                selected = prefs.artworkMotionStyle == motion,
+                                                onClick = { viewModel.setArtworkMotionStyle(motion) },
+                                                label = { Text(motion.label) }
+                                            )
+                                        }
+                                    }
+                                    SettingToggleRow(
+                                        title = "Haptic feedback",
+                                        subtitle = "Subtle vibration on play, pause, and likes",
+                                        checked = prefs.hapticsEnabled,
+                                        onCheckedChange = { viewModel.setHapticsEnabled(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Compact song rows",
+                                        subtitle = "Show more tracks on screen at once",
+                                        checked = prefs.compactSongRows,
+                                        onCheckedChange = { viewModel.setCompactSongRows(it) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsFolder.LIBRARY_PLAYBACK -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                BubblySettingCard {
+                                    SettingRow("Rescan library", "Incremental MediaStore & metadata scan") {
+                                        viewModel.onPermissionGrantedAndScan(forceFull = true)
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Ignore tracks shorter than ${prefs.minDurationSec}s", style = MaterialTheme.typography.titleMedium)
+                                    Slider(
+                                        value = prefs.minDurationSec.toFloat(),
+                                        onValueChange = { viewModel.setMinDurationSec(it.toInt()) },
+                                        valueRange = 0f..60f
+                                    )
+                                }
+                            }
+                            item {
+                                BubblySettingCard {
+                                    SettingToggleRow(
+                                        title = "Daily Five card pack opening",
+                                        subtitle = "Open a 5-song card pack once a day at midnight",
+                                        checked = prefs.dailyPackEnabled,
+                                        onCheckedChange = { viewModel.setDailyPackEnabled(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Reels: start from highlight",
+                                        subtitle = "Skip the first 28% when autoplaying in Reels",
+                                        checked = prefs.reelsStartFromHighlight,
+                                        onCheckedChange = { viewModel.setReelsStartFromHighlight(it) }
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Crossfade: ${prefs.crossfadeSec}s", style = MaterialTheme.typography.titleMedium)
+                                    Slider(
+                                        value = prefs.crossfadeSec.toFloat(),
+                                        onValueChange = { viewModel.setCrossfadeSec(it.toInt()) },
+                                        valueRange = 0f..12f
+                                    )
+                                    SettingToggleRow(
+                                        title = "Volume normalization (ReplayGain)",
+                                        subtitle = "Apply gentle loudness balancing",
+                                        checked = prefs.replayGainEnabled,
+                                        onCheckedChange = { viewModel.setReplayGain(it) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsFolder.CURATION_DATA -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                BubblySettingCard {
+                                    SettingRow("Hidden songs (${hiddenSongs.size})", "Restore tracks you hid") { showHiddenDialog = true }
+                                    SettingRow("Merge or rename genres", "Combine duplicate genre tags") { showGenreMergeDialog = true }
+                                }
+                            }
+                            item {
+                                BubblySettingCard {
+                                    SettingRow("Export local JSON backup", "Save playlists, likes, Wrapped, and listening history") {
+                                        exportLauncher.launch("sonora_backup_${LocalDate.now()}.json")
+                                    }
+                                    SettingRow("Import local JSON backup", "Restore from a previous Sonora JSON file") {
+                                        importLauncher.launch(arrayOf("application/json"))
+                                    }
+                                    SettingRow("Clear listening history", "Reset Insights and play_events") {
+                                        viewModel.clearListeningHistory()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsFolder.WRAPPED -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                BubblySettingCard {
+                                    SettingRow("Preview Wrapped now", "Test and replay ${LocalDate.now().year} Wrapped anytime") {
+                                        onPreviewWrapped(LocalDate.now().year)
+                                    }
+                                    archivedYears.forEach { yr ->
+                                        SettingRow("Replay $yr Wrapped", "Saved in your offline archive") {
+                                            onPreviewWrapped(yr)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -323,6 +469,65 @@ fun SettingsScreen(
             text = { Text("A calm, gallery-like offline music player. All scanning, recommendations, Insights, and Wrapped stories run 100% on your device with zero internet access.") },
             confirmButton = { TextButton(onClick = { showAboutDialog = false }) { Text("Close") } }
         )
+    }
+}
+
+@Composable
+private fun BubblyFolderCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.42f)),
+        tonalElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(accent.copy(alpha = 0.16f), Color.Transparent)
+                    )
+                )
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = accent.copy(alpha = 0.25f),
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = accent)
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = accent)
+        }
+    }
+}
+
+@Composable
+private fun BubblySettingCard(content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            content()
+        }
     }
 }
 

@@ -112,6 +112,7 @@ import com.sonora.player.domain.lyrics.LrcLine
 import com.sonora.player.domain.lyrics.LrcParser
 import com.sonora.player.playback.PlaybackUiState
 import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.components.AnimatedWaveformBars
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.SonoraProgressBar
 import com.sonora.player.ui.util.ArtworkPaletteColors
@@ -880,7 +881,30 @@ private fun BubblyPopNowPlayingLayout(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
+
+            // Bubbly Pop Live Audio Visualizer
+            Surface(
+                shape = CircleShape,
+                color = palette.primary.copy(alpha = 0.16f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+                ) {
+                    AnimatedWaveformBars(
+                        isPlaying = state.isPlaying,
+                        barColor = palette.primary,
+                        barCount = 18,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
 
             val duration = state.durationMs.coerceAtLeast(1L)
             SonoraProgressBar(
@@ -1482,7 +1506,30 @@ private fun JapRnbNowPlayingLayout(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
+
+            // Bubbly Pop Live Audio Visualizer
+            Surface(
+                shape = CircleShape,
+                color = palette.primary.copy(alpha = 0.16f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+                ) {
+                    AnimatedWaveformBars(
+                        isPlaying = state.isPlaying,
+                        barColor = palette.primary,
+                        barCount = 18,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
 
             val duration = state.durationMs.coerceAtLeast(1L)
             SonoraProgressBar(

@@ -69,7 +69,9 @@ import com.sonora.player.R
 import com.sonora.player.data.local.entity.PlaybackSource
 import com.sonora.player.data.preferences.HoldToBrowseStyle
 import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.EmptyStateView
+import androidx.compose.foundation.BorderStroke
 import com.sonora.player.ui.components.SongRowItem
 import kotlin.math.abs
 import kotlin.math.sin
@@ -229,13 +231,14 @@ fun GenreDetailScreen(
         .sortedByDescending { it.value.size }
         .take(6)
         .map { it.key }
+    val collageArts = songs.mapNotNull { it.albumArtUri }.distinct().take(4)
 
     val isRedesign = prefs.holdToBrowseStyle == HoldToBrowseStyle.REDESIGN
     val waveAnim = rememberInfiniteTransition(label = "genreWave")
     val waveShift by waveAnim.animateFloat(
         initialValue = 0f,
         targetValue = 6.283f,
-        animationSpec = infiniteRepeatable(tween(4600, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
         label = "genreWaveShift"
     )
 
@@ -245,21 +248,31 @@ fun GenreDetailScreen(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        gradientColors[0].copy(alpha = if (isRedesign) 0.40f else 0.28f),
-                        gradientColors[1].copy(alpha = if (isRedesign) 0.20f else 0.14f),
+                        gradientColors[0].copy(alpha = 0.45f),
+                        gradientColors[1].copy(alpha = 0.24f),
                         MaterialTheme.colorScheme.background
                     )
                 )
             )
     ) {
         if (isRedesign) {
-            // Sleek subtle animated fluid gradient wave ribbons
+            // Sleek animated fluid gradient waves + glowing bokeh bubbles
             Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = gradientColors[0].copy(alpha = 0.24f),
+                    radius = size.width * 0.42f,
+                    center = Offset(size.width * 0.15f, size.height * 0.14f)
+                )
+                drawCircle(
+                    color = gradientColors[1].copy(alpha = 0.22f),
+                    radius = size.width * 0.36f,
+                    center = Offset(size.width * 0.88f, size.height * 0.28f)
+                )
                 val path = Path().apply {
-                    moveTo(0f, size.height * 0.26f)
+                    moveTo(0f, size.height * 0.30f)
                     var x = 0f
                     while (x <= size.width) {
-                        val y = size.height * 0.26f + 26f * sin(x * 0.012f + waveShift)
+                        val y = size.height * 0.30f + 28f * sin(x * 0.012f + waveShift)
                         lineTo(x, y)
                         x += 20f
                     }
@@ -267,7 +280,7 @@ fun GenreDetailScreen(
                     lineTo(0f, 0f)
                     close()
                 }
-                drawPath(path, brush = Brush.horizontalGradient(gradientColors.map { it.copy(alpha = 0.18f) }))
+                drawPath(path, brush = Brush.horizontalGradient(gradientColors.map { it.copy(alpha = 0.20f) }))
             }
         }
 
@@ -282,35 +295,64 @@ fun GenreDetailScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
 
+            // Bubbly Pop Genre Showcase Card with 4-Art Mosaic & Retained Gradient
             Surface(
-                shape = RoundedCornerShape(if (isRedesign) 32.dp else 22.dp),
-                tonalElevation = if (isRedesign) 8.dp else 2.dp,
+                shape = RoundedCornerShape(34.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                border = BorderStroke(1.5.dp, gradientColors[0].copy(alpha = 0.55f)),
+                tonalElevation = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .background(Brush.linearGradient(gradientColors))
-                        .padding(if (isRedesign) 22.dp else 18.dp)
+                        .background(Brush.linearGradient(gradientColors.map { it.copy(alpha = 0.32f) }))
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.20f)) {
+                    // 2x2 Mosaic Artwork Grid
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ArtworkImage(collageArts.getOrNull(0), genreName, modifier = Modifier.size(48.dp), cornerRadius = 12.dp)
+                            ArtworkImage(collageArts.getOrNull(1) ?: collageArts.getOrNull(0), genreName, modifier = Modifier.size(48.dp), cornerRadius = 12.dp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ArtworkImage(collageArts.getOrNull(2) ?: collageArts.getOrNull(0), genreName, modifier = Modifier.size(48.dp), cornerRadius = 12.dp)
+                            ArtworkImage(collageArts.getOrNull(3) ?: collageArts.getOrNull(1) ?: collageArts.getOrNull(0), genreName, modifier = Modifier.size(48.dp), cornerRadius = 12.dp)
+                        }
+                    }
+
+                    Spacer(Modifier.width(16.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Surface(shape = CircleShape, color = gradientColors[0]) {
                             Text(
-                                "GENRE COLLECTION",
+                                "GENRE MIX",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Black,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(genreName, style = MaterialTheme.typography.displayMedium, fontFamily = FontFamily.Serif, color = Color.Black)
-                        Text("${songs.size} tracks · ${topArtists.size} featured artists", style = MaterialTheme.typography.bodyLarge, color = Color.Black.copy(alpha = 0.78f))
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            genreName,
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontFamily = FontFamily.Serif,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "${songs.size} tracks · ${topArtists.size} artists",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = gradientColors[0]
+                        )
                     }
                 }
             }
 
-            if (isRedesign && topArtists.isNotEmpty()) {
+            if (topArtists.isNotEmpty()) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -318,7 +360,8 @@ fun GenreDetailScreen(
                     items(topArtists) { artist ->
                         Surface(
                             shape = CircleShape,
-                            color = gradientColors[0].copy(alpha = 0.24f)
+                            color = gradientColors[0].copy(alpha = 0.25f),
+                            border = BorderStroke(1.dp, gradientColors[1].copy(alpha = 0.45f))
                         ) {
                             Text(
                                 text = artist,
