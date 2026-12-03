@@ -52,25 +52,7 @@ class SonoraMediaService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
-        val trackSelector = DefaultTrackSelector(this).apply {
-            setParameters(
-                buildUponParameters()
-                    .setAudioOffloadPreferences(
-                        AudioOffloadPreferences.Builder()
-                            .setAudioOffloadMode(AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
-                            .setIsGaplessSupportRequired(false)
-                            .build()
-                    )
-                    .build()
-            )
-        }
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 30_000, 1_000, 2_000)
-            .build()
-
         player = ExoPlayer.Builder(this)
-            .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, true) // Handles audio focus + calls automatically
             .setHandleAudioBecomingNoisy(true) // Auto-pause on headphone/Bluetooth unplug
             .setWakeMode(C.WAKE_MODE_LOCAL)

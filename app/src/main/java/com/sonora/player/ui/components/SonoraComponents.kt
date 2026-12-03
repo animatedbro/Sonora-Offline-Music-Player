@@ -106,7 +106,7 @@ fun ArtworkImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 14.dp,
-    decodeSizePx: Int = 256
+    decodeSizePx: Int = 512
 ) {
     val context = LocalContext.current
     Box(
@@ -126,10 +126,8 @@ fun ArtworkImage(
                 ImageRequest.Builder(context)
                     .data(artUri)
                     .size(decodeSizePx)
-                    .precision(Precision.INEXACT)
-                    .allowRgb565(true)
                     .memoryCachePolicy(CachePolicy.ENABLED)
-                    .crossfade(false)
+                    .crossfade(180)
                     .build()
             }
             AsyncImage(

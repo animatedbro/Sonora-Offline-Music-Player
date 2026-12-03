@@ -187,10 +187,15 @@ fun BackgroundAtmosphereOverlay(
         }
         when (atmosphere) {
             BackgroundAtmosphere.ANALOG_FILM_GRAIN -> {
-                val pts = grainSeeds.map { (fx, fy) ->
-                    Offset(((fx + drift * 0.03f) % 1f) * size.width, fy * size.height)
+                val dotColor = onBg.copy(alpha = 0.055f)
+                val shift = drift * 0.025f
+                grainSeeds.forEach { (fx, fy) ->
+                    drawCircle(
+                        color = dotColor,
+                        radius = 1.4f,
+                        center = Offset(((fx + shift) % 1f) * size.width, fy * size.height)
+                    )
                 }
-                drawPoints(pts, PointMode.Points, onBg.copy(alpha = 0.06f), strokeWidth = 2.4f)
             }
             BackgroundAtmosphere.FLOATING_BOKEH -> {
                 drawCircle(primary.copy(alpha = 0.14f), size.width * 0.36f, Offset(size.width * (0.2f + drift * 0.2f), size.height * 0.2f))

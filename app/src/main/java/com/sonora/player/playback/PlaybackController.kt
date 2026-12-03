@@ -172,29 +172,27 @@ class PlaybackController @Inject constructor(
         progressJob?.cancel()
         progressJob = scope.launch {
             while (true) {
-                // Sleep with zero CPU wakeups when paused or when UI is backgrounded (unless A-B loop is active)
-                combine(_state, isUiForeground) { st, fg ->
-                    st.isPlaying && (fg || st.abLoopActive)
-                }.first { it }
-
                 val c = mediaController
-                if (c != null && c.isPlaying) {
+                val curState = _state.value
+                if (c != null && c.isPlaying && (isUiForeground.value || curState.abLoopActive)) {
                     val pos = c.currentPosition.coerceAtLeast(0L)
-                    val curState = _state.value
                     if (curState.abLoopActive && curState.abLoopPointA != null && curState.abLoopPointB != null) {
                         if (pos >= curState.abLoopPointB) {
                             c.seekTo(curState.abLoopPointA)
                         }
                     }
-                    _state.update {
-                        it.copy(
-                            positionMs = pos,
-                            durationMs = it.currentSong?.durationMs ?: c.duration.coerceAtLeast(0L)
-                        )
+                    if (pos != curState.positionMs) {
+                        _state.update {
+                            it.copy(
+                                positionMs = pos,
+                                durationMs = it.currentSong?.durationMs ?: c.duration.coerceAtLeast(0L)
+                            )
+                        }
                     }
+                    delay(200L)
+                } else {
+                    delay(600L)
                 }
-                val intervalMs = if (_state.value.abLoopActive) 250L else 500L
-                delay(intervalMs)
             }
         }
     }
