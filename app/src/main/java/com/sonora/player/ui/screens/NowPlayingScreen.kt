@@ -10,6 +10,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -34,10 +36,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -55,11 +57,14 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -77,6 +82,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -84,22 +90,28 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.sonora.player.R
+import com.sonora.player.data.local.entity.SongEntity
 import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
 import com.sonora.player.data.preferences.NowPlayingStyle
-import androidx.compose.foundation.BorderStroke
+import com.sonora.player.data.preferences.UserPreferences
 import com.sonora.player.domain.lyrics.LrcLine
 import com.sonora.player.domain.lyrics.LrcParser
+import com.sonora.player.playback.PlaybackUiState
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.ArtworkImage
 import com.sonora.player.ui.components.SonoraProgressBar
+import com.sonora.player.ui.util.ArtworkPaletteColors
 import com.sonora.player.ui.util.ShareHelper
 import com.sonora.player.ui.util.rememberArtworkPalette
 
@@ -173,8 +185,8 @@ fun NowPlayingScreen(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        palette.primary.copy(alpha = 0.36f),
-                        palette.secondary.copy(alpha = 0.24f),
+                        palette.primary.copy(alpha = 0.40f),
+                        palette.secondary.copy(alpha = 0.25f),
                         palette.background.copy(alpha = 0.96f),
                         MaterialTheme.colorScheme.background
                     )
@@ -191,7 +203,6 @@ fun NowPlayingScreen(
         }
 
         if (showImmersiveLyrics) {
-            // Full-Screen Immersive Lyrics Mode: controls hidden + blurred song artwork background ONLY here
             ImmersiveFullScreenLyrics(
                 songTitle = song.title,
                 artistName = song.artistName,
@@ -202,255 +213,104 @@ fun NowPlayingScreen(
                 onExitImmersive = { showImmersiveLyrics = false }
             )
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_back), modifier = Modifier.size(30.dp))
-                    }
-                    Text("NOW PLAYING", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    IconButton(onClick = { showQueueSheet = true }) {
-                        Icon(Icons.Rounded.QueueMusic, contentDescription = "Queue")
-                    }
-                }
+            val onHapticTick = {
+                if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            val onToggleLike = {
+                if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                viewModel.toggleLike(song.id)
+            }
+            val onLyricsClick = {
+                if (parsedLyrics.isEmpty()) showLyricsSourceDialog = true
+                else lyricsEnabled = !lyricsEnabled
+            }
 
-                Spacer(Modifier.weight(0.4f))
-
-                // When lyrics are enabled, replace the song artwork in-place with the synced lyrics view!
-                AnimatedContent(
-                    targetState = lyricsEnabled && parsedLyrics.isNotEmpty(),
-                    modifier = Modifier
-                        .fillMaxWidth(0.86f)
-                        .aspectRatio(1f),
-                    label = "artOrLyrics"
-                ) { showLyricsInPlace ->
-                    if (showLyricsInPlace) {
-                        InPlaceLyricsBox(
-                            lines = parsedLyrics,
-                            activeIndex = activeLyricIndex,
-                            onTapToFullscreen = { showImmersiveLyrics = true },
-                            onChangeSource = { showLyricsSourceDialog = true }
-                        )
-                    } else {
-                        when (prefs.nowPlayingStyle) {
-                            NowPlayingStyle.DEFAULT -> {
-                                ArtworkImage(
-                                    artUri = song.albumArtUri,
-                                    contentDescription = song.title,
-                                    cornerRadius = artCorner,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .scale(artScale)
-                                        .rotate(effectiveRotation)
-                                )
-                            }
-                            NowPlayingStyle.BUBBLY_POP -> {
-                                Surface(
-                                    shape = RoundedCornerShape(42.dp),
-                                    color = palette.primary.copy(alpha = 0.30f),
-                                    border = BorderStroke(3.dp, palette.secondary.copy(alpha = 0.65f)),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .scale(artScale)
-                                ) {
-                                    Box(modifier = Modifier.padding(14.dp)) {
-                                        ArtworkImage(
-                                            artUri = song.albumArtUri,
-                                            contentDescription = song.title,
-                                            cornerRadius = 32.dp,
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .rotate(effectiveRotation)
-                                        )
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = palette.primary,
-                                            modifier = Modifier
-                                                .align(Alignment.BottomStart)
-                                                .padding(10.dp)
-                                        ) {
-                                            Text(
-                                                text = song.genre,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color.Black,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            NowPlayingStyle.ARTISTIC_GALLERY -> {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .scale(artScale)
-                                ) {
-                                    ArtworkImage(
-                                        artUri = song.albumArtUri,
-                                        contentDescription = song.title,
-                                        cornerRadius = 4.dp,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(16.dp)
-                                            .rotate(effectiveRotation)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(22.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = song.title,
-                            style = MaterialTheme.typography.headlineLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "${song.artistName} · ${song.albumName}",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(onClick = {
-                        if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.toggleLike(song.id)
-                    }) {
-                        val liked = song.id in likedIds
-                        Icon(
-                            imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = stringResource(R.string.cd_like),
-                            tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                statusMessage?.let { msg ->
-                    Spacer(Modifier.height(6.dp))
-                    Text(msg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                val duration = state.durationMs.coerceAtLeast(1L)
-                val progressFraction = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-                SonoraProgressBar(
-                    progress = progressFraction,
-                    style = prefs.progressBarStyle,
-                    isPlaying = state.isPlaying,
-                    onSeekFraction = { frac ->
-                        viewModel.playbackController.seekTo((frac * duration).toLong())
-                    }
+            when (prefs.nowPlayingStyle) {
+                NowPlayingStyle.DEFAULT -> DefaultNowPlayingLayout(
+                    song = song,
+                    state = state,
+                    prefs = prefs,
+                    palette = palette,
+                    isLiked = song.id in likedIds,
+                    artCorner = artCorner,
+                    artScale = artScale,
+                    effectiveRotation = effectiveRotation,
+                    lyricsEnabled = lyricsEnabled,
+                    parsedLyrics = parsedLyrics,
+                    activeLyricIndex = activeLyricIndex,
+                    statusMessage = statusMessage,
+                    onDismiss = onDismiss,
+                    onOpenQueue = { showQueueSheet = true },
+                    onToggleLike = onToggleLike,
+                    onSeek = { viewModel.playbackController.seekTo(it) },
+                    onToggleShuffle = { viewModel.playbackController.toggleShuffle() },
+                    onPrev = { viewModel.playbackController.skipPrevious() },
+                    onTogglePlayPause = { onHapticTick(); viewModel.playbackController.togglePlayPause() },
+                    onNext = { viewModel.playbackController.skipNext() },
+                    onCycleRepeat = { viewModel.playbackController.cycleRepeatMode() },
+                    onOpenSleep = { showSleepSheet = true },
+                    onOpenSpeed = { showSpeedSheet = true },
+                    onOpenEq = { showEqSheet = true },
+                    onLyricsClick = onLyricsClick,
+                    onTapToFullscreenLyrics = { showImmersiveLyrics = true },
+                    onChangeLyricsSource = { showLyricsSourceDialog = true }
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(ShareHelper.formatDuration(state.positionMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(ShareHelper.formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
 
-                Spacer(Modifier.height(14.dp))
+                NowPlayingStyle.BUBBLY_POP -> BubblyPopNowPlayingLayout(
+                    song = song,
+                    state = state,
+                    prefs = prefs,
+                    palette = palette,
+                    isLiked = song.id in likedIds,
+                    artScale = artScale,
+                    effectiveRotation = effectiveRotation,
+                    lyricsEnabled = lyricsEnabled,
+                    parsedLyrics = parsedLyrics,
+                    activeLyricIndex = activeLyricIndex,
+                    onDismiss = onDismiss,
+                    onOpenQueue = { showQueueSheet = true },
+                    onToggleLike = onToggleLike,
+                    onSeek = { viewModel.playbackController.seekTo(it) },
+                    onToggleShuffle = { viewModel.playbackController.toggleShuffle() },
+                    onPrev = { viewModel.playbackController.skipPrevious() },
+                    onTogglePlayPause = { onHapticTick(); viewModel.playbackController.togglePlayPause() },
+                    onNext = { viewModel.playbackController.skipNext() },
+                    onCycleRepeat = { viewModel.playbackController.cycleRepeatMode() },
+                    onOpenSleep = { showSleepSheet = true },
+                    onOpenSpeed = { showSpeedSheet = true },
+                    onOpenEq = { showEqSheet = true },
+                    onLyricsClick = onLyricsClick,
+                    onTapToFullscreenLyrics = { showImmersiveLyrics = true },
+                    onChangeLyricsSource = { showLyricsSourceDialog = true }
+                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { viewModel.playbackController.toggleShuffle() }) {
-                        Icon(
-                            Icons.Rounded.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = if (state.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = { viewModel.playbackController.skipPrevious() }) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.cd_previous), modifier = Modifier.size(34.dp))
-                    }
-                    FilledIconButton(
-                        onClick = {
-                            if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.playbackController.togglePlayPause()
-                        },
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (prefs.nowPlayingStyle == NowPlayingStyle.BUBBLY_POP) palette.primary else MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.size(72.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(R.string.cd_play_pause),
-                            tint = Color.Black,
-                            modifier = Modifier.size(38.dp)
-                        )
-                    }
-                    IconButton(onClick = { viewModel.playbackController.skipNext() }) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), modifier = Modifier.size(34.dp))
-                    }
-                    IconButton(onClick = { viewModel.playbackController.cycleRepeatMode() }) {
-                        Icon(
-                            imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                            contentDescription = "Repeat",
-                            tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    IconButton(onClick = { showSleepSheet = true }) {
-                        Icon(
-                            Icons.Rounded.NightlightRound,
-                            contentDescription = "Sleep timer",
-                            tint = if (state.sleepTimerRemainingSec != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = { showSpeedSheet = true }) {
-                        Icon(Icons.Rounded.Speed, contentDescription = "Playback speed")
-                    }
-                    IconButton(onClick = { showEqSheet = true }) {
-                        Icon(Icons.Rounded.Equalizer, contentDescription = "Equalizer")
-                    }
-                    IconButton(onClick = {
-                        if (parsedLyrics.isEmpty()) {
-                            showLyricsSourceDialog = true
-                        } else {
-                            lyricsEnabled = !lyricsEnabled
-                        }
-                    }) {
-                        Icon(
-                            Icons.Rounded.Lyrics,
-                            contentDescription = "Lyrics",
-                            tint = if (lyricsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(Modifier.weight(0.4f))
+                NowPlayingStyle.ARTISTIC_GALLERY -> ArtisticGalleryNowPlayingLayout(
+                    song = song,
+                    state = state,
+                    prefs = prefs,
+                    palette = palette,
+                    isLiked = song.id in likedIds,
+                    artScale = artScale,
+                    effectiveRotation = effectiveRotation,
+                    lyricsEnabled = lyricsEnabled,
+                    parsedLyrics = parsedLyrics,
+                    activeLyricIndex = activeLyricIndex,
+                    onDismiss = onDismiss,
+                    onOpenQueue = { showQueueSheet = true },
+                    onToggleLike = onToggleLike,
+                    onSeek = { viewModel.playbackController.seekTo(it) },
+                    onToggleShuffle = { viewModel.playbackController.toggleShuffle() },
+                    onPrev = { viewModel.playbackController.skipPrevious() },
+                    onTogglePlayPause = { onHapticTick(); viewModel.playbackController.togglePlayPause() },
+                    onNext = { viewModel.playbackController.skipNext() },
+                    onCycleRepeat = { viewModel.playbackController.cycleRepeatMode() },
+                    onOpenSleep = { showSleepSheet = true },
+                    onOpenSpeed = { showSpeedSheet = true },
+                    onOpenEq = { showEqSheet = true },
+                    onLyricsClick = onLyricsClick,
+                    onTapToFullscreenLyrics = { showImmersiveLyrics = true },
+                    onChangeLyricsSource = { showLyricsSourceDialog = true }
+                )
             }
         }
     }
@@ -541,7 +401,7 @@ fun NowPlayingScreen(
             onDismissRequest = { showTypeLrcDialog = false },
             title = { Text("Write .lrc Lyrics") },
             text = {
-                androidx.compose.material3.OutlinedTextField(
+                OutlinedTextField(
                     value = typedLrc,
                     onValueChange = { typedLrc = it },
                     label = { Text("Paste or type LRC / lyrics") },
@@ -689,6 +549,594 @@ fun NowPlayingScreen(
     }
 }
 
+// ==============================================================================
+// STYLE 1: DEFAULT (Clean Gallery)
+// ==============================================================================
+@Composable
+private fun DefaultNowPlayingLayout(
+    song: SongEntity,
+    state: PlaybackUiState,
+    prefs: UserPreferences,
+    palette: ArtworkPaletteColors,
+    isLiked: Boolean,
+    artCorner: Dp,
+    artScale: Float,
+    effectiveRotation: Float,
+    lyricsEnabled: Boolean,
+    parsedLyrics: List<LrcLine>,
+    activeLyricIndex: Int,
+    statusMessage: String?,
+    onDismiss: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onToggleLike: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onPrev: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onOpenSleep: () -> Unit,
+    onOpenSpeed: () -> Unit,
+    onOpenEq: () -> Unit,
+    onLyricsClick: () -> Unit,
+    onTapToFullscreenLyrics: () -> Unit,
+    onChangeLyricsSource: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_back), modifier = Modifier.size(30.dp))
+            }
+            Text("NOW PLAYING", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconButton(onClick = onOpenQueue) {
+                Icon(Icons.Rounded.QueueMusic, contentDescription = "Queue")
+            }
+        }
+
+        Spacer(Modifier.weight(0.4f))
+
+        AnimatedContent(
+            targetState = lyricsEnabled && parsedLyrics.isNotEmpty(),
+            modifier = Modifier
+                .fillMaxWidth(0.86f)
+                .aspectRatio(1f),
+            label = "artOrLyricsDefault"
+        ) { showLyricsInPlace ->
+            if (showLyricsInPlace) {
+                InPlaceLyricsBox(parsedLyrics, activeLyricIndex, onTapToFullscreenLyrics, onChangeLyricsSource)
+            } else {
+                ArtworkImage(
+                    artUri = song.albumArtUri,
+                    contentDescription = song.title,
+                    cornerRadius = artCorner,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scale(artScale)
+                        .rotate(effectiveRotation)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(song.title, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                Text("${song.artistName} · ${song.albumName}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = onToggleLike) {
+                Icon(
+                    imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = stringResource(R.string.cd_like),
+                    tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        statusMessage?.let { msg ->
+            Spacer(Modifier.height(6.dp))
+            Text(msg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        val duration = state.durationMs.coerceAtLeast(1L)
+        SonoraProgressBar(
+            progress = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
+            style = prefs.progressBarStyle,
+            isPlaying = state.isPlaying,
+            onSeekFraction = { onSeek((it * duration).toLong()) }
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(ShareHelper.formatDuration(state.positionMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(ShareHelper.formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onToggleShuffle) {
+                Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (state.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = onPrev) {
+                Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.cd_previous), modifier = Modifier.size(34.dp))
+            }
+            FilledIconButton(
+                onClick = onTogglePlayPause,
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
+                modifier = Modifier.size(72.dp)
+            ) {
+                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.cd_play_pause), tint = Color.Black, modifier = Modifier.size(38.dp))
+            }
+            IconButton(onClick = onNext) {
+                Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), modifier = Modifier.size(34.dp))
+            }
+            IconButton(onClick = onCycleRepeat) {
+                Icon(if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, contentDescription = "Repeat", tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            IconButton(onClick = onOpenSleep) { Icon(Icons.Rounded.NightlightRound, contentDescription = "Sleep timer", tint = if (state.sleepTimerRemainingSec != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick = onOpenSpeed) { Icon(Icons.Rounded.Speed, contentDescription = "Playback speed") }
+            IconButton(onClick = onOpenEq) { Icon(Icons.Rounded.Equalizer, contentDescription = "Equalizer") }
+            IconButton(onClick = onLyricsClick) { Icon(Icons.Rounded.Lyrics, contentDescription = "Lyrics", tint = if (lyricsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Spacer(Modifier.weight(0.4f))
+    }
+}
+
+// ==============================================================================
+// STYLE 2: BUBBLY ART POP (Vibrant color blobs, tilted sticker card, chunky pill dock!)
+// ==============================================================================
+@Composable
+private fun BubblyPopNowPlayingLayout(
+    song: SongEntity,
+    state: PlaybackUiState,
+    prefs: UserPreferences,
+    palette: ArtworkPaletteColors,
+    isLiked: Boolean,
+    artScale: Float,
+    effectiveRotation: Float,
+    lyricsEnabled: Boolean,
+    parsedLyrics: List<LrcLine>,
+    activeLyricIndex: Int,
+    onDismiss: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onToggleLike: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onPrev: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onOpenSleep: () -> Unit,
+    onOpenSpeed: () -> Unit,
+    onOpenEq: () -> Unit,
+    onLyricsClick: () -> Unit,
+    onTapToFullscreenLyrics: () -> Unit,
+    onChangeLyricsSource: () -> Unit
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Playful pop-art background bubbles
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(color = palette.primary.copy(alpha = 0.25f), radius = size.width * 0.52f, center = Offset(size.width * 0.15f, size.height * 0.18f))
+            drawCircle(color = palette.secondary.copy(alpha = 0.22f), radius = size.width * 0.45f, center = Offset(size.width * 0.88f, size.height * 0.42f))
+            drawCircle(color = palette.primary.copy(alpha = 0.18f), radius = size.width * 0.36f, center = Offset(size.width * 0.22f, size.height * 0.82f))
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Bubbly Pill Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(onClick = onDismiss, shape = CircleShape, color = palette.primary.copy(alpha = 0.28f)) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_back), modifier = Modifier.padding(10.dp))
+                }
+                Surface(shape = CircleShape, color = palette.primary) {
+                    Text(
+                        "POP MIX · ${song.genre.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                }
+                Surface(onClick = onOpenQueue, shape = CircleShape, color = palette.secondary.copy(alpha = 0.28f)) {
+                    Icon(Icons.Rounded.QueueMusic, contentDescription = "Queue", modifier = Modifier.padding(10.dp))
+                }
+            }
+
+            Spacer(Modifier.weight(0.5f))
+
+            // Tilted Sticker Card Artwork or Lyrics
+            AnimatedContent(
+                targetState = lyricsEnabled && parsedLyrics.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth(0.80f)
+                    .aspectRatio(1f)
+                    .rotate(if (lyricsEnabled) 0f else -2.5f)
+                    .scale(artScale),
+                label = "artOrLyricsPop"
+            ) { showLyricsInPlace ->
+                if (showLyricsInPlace) {
+                    InPlaceLyricsBox(parsedLyrics, activeLyricIndex, onTapToFullscreenLyrics, onChangeLyricsSource)
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(42.dp),
+                        color = palette.primary.copy(alpha = 0.35f),
+                        border = BorderStroke(3.dp, palette.secondary),
+                        tonalElevation = 12.dp
+                    ) {
+                        Box(modifier = Modifier.padding(12.dp)) {
+                            ArtworkImage(
+                                artUri = song.albumArtUri,
+                                contentDescription = song.title,
+                                cornerRadius = 32.dp,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .rotate(effectiveRotation)
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.secondary,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp)
+                            ) {
+                                Text(
+                                    ShareHelper.formatDuration(song.durationMs),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Bubbly Title Pill Banner
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                border = BorderStroke(1.5.dp, palette.primary.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(song.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song.artistName, style = MaterialTheme.typography.bodyLarge, color = palette.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Surface(
+                        onClick = onToggleLike,
+                        shape = CircleShape,
+                        color = if (isLiked) palette.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = stringResource(R.string.cd_like),
+                                tint = if (isLiked) Color.Black else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            val duration = state.durationMs.coerceAtLeast(1L)
+            SonoraProgressBar(
+                progress = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
+                style = prefs.progressBarStyle,
+                isPlaying = state.isPlaying,
+                onSeekFraction = { onSeek((it * duration).toLong()) }
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            // Chunky Pill Control Dock
+            Surface(
+                shape = CircleShape,
+                color = palette.primary.copy(alpha = 0.22f),
+                border = BorderStroke(1.5.dp, palette.primary.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onToggleShuffle) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (state.shuffleEnabled) palette.primary else MaterialTheme.colorScheme.onSurface)
+                    }
+                    IconButton(onClick = onPrev) {
+                        Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.cd_previous), modifier = Modifier.size(32.dp))
+                    }
+                    Surface(
+                        onClick = onTogglePlayPause,
+                        shape = RoundedCornerShape(24.dp),
+                        color = palette.primary,
+                        modifier = Modifier.size(width = 80.dp, height = 56.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(R.string.cd_play_pause),
+                                tint = Color.Black,
+                                modifier = Modifier.size(34.dp)
+                            )
+                        }
+                    }
+                    IconButton(onClick = onNext) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), modifier = Modifier.size(32.dp))
+                    }
+                    IconButton(onClick = onCycleRepeat) {
+                        Icon(if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, contentDescription = "Repeat", tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) palette.primary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PopToolPill("Lyrics", lyricsEnabled, palette.primary, Modifier.weight(1f), onLyricsClick)
+                PopToolPill("EQ", false, palette.secondary, Modifier.weight(1f), onOpenEq)
+                PopToolPill("${state.playbackSpeed}x", false, palette.secondary, Modifier.weight(1f), onOpenSpeed)
+                PopToolPill("Timer", state.sleepTimerRemainingSec != null, palette.primary, Modifier.weight(1f), onOpenSleep)
+            }
+
+            Spacer(Modifier.weight(0.3f))
+        }
+    }
+}
+
+@Composable
+private fun PopToolPill(
+    label: String,
+    active: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (active) accent else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+        modifier = modifier.height(36.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (active) Color.Black else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+// ==============================================================================
+// STYLE 3: ARTISTIC AESTHETIC (Museum Exhibition Frame, Editorial Serif, Architectural)
+// ==============================================================================
+@Composable
+private fun ArtisticGalleryNowPlayingLayout(
+    song: SongEntity,
+    state: PlaybackUiState,
+    prefs: UserPreferences,
+    palette: ArtworkPaletteColors,
+    isLiked: Boolean,
+    artScale: Float,
+    effectiveRotation: Float,
+    lyricsEnabled: Boolean,
+    parsedLyrics: List<LrcLine>,
+    activeLyricIndex: Int,
+    onDismiss: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onToggleLike: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onPrev: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onOpenSleep: () -> Unit,
+    onOpenSpeed: () -> Unit,
+    onOpenEq: () -> Unit,
+    onLyricsClick: () -> Unit,
+    onTapToFullscreenLyrics: () -> Unit,
+    onChangeLyricsSource: () -> Unit
+) {
+    val lineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Architectural museum hairline frame
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val pad = 16.dp.toPx()
+            drawLine(lineColor, Offset(pad, pad), Offset(size.width - pad, pad), strokeWidth = 1.5f)
+            drawLine(lineColor, Offset(pad, size.height - pad), Offset(size.width - pad, size.height - pad), strokeWidth = 1.5f)
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 28.dp, vertical = 22.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "SONORA GALLERY · NO. ${song.trackNumber.coerceAtLeast(1)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row {
+                    IconButton(onClick = onOpenQueue) { Icon(Icons.Rounded.QueueMusic, contentDescription = "Queue") }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_back)) }
+                }
+            }
+            HorizontalDivider(color = lineColor)
+
+            Spacer(Modifier.weight(0.5f))
+
+            // Wide Museum-Matted Framed Artwork
+            AnimatedContent(
+                targetState = lyricsEnabled && parsedLyrics.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth(0.76f)
+                    .aspectRatio(1f)
+                    .align(Alignment.CenterHorizontally)
+                    .scale(artScale),
+                label = "artOrLyricsGallery"
+            ) { showLyricsInPlace ->
+                if (showLyricsInPlace) {
+                    InPlaceLyricsBox(parsedLyrics, activeLyricIndex, onTapToFullscreenLyrics, onChangeLyricsSource)
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(2.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+                    ) {
+                        ArtworkImage(
+                            artUri = song.albumArtUri,
+                            contentDescription = song.title,
+                            cornerRadius = 0.dp,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp)
+                                .rotate(effectiveRotation)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Exhibition Catalog Plaque
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.displayMedium,
+                fontFamily = FontFamily.Serif,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${song.artistName} — ${song.albumName}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontStyle = FontStyle.Italic,
+                    fontFamily = FontFamily.Serif,
+                    color = palette.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onToggleLike) {
+                    Icon(
+                        imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = stringResource(R.string.cd_like),
+                        tint = if (isLiked) palette.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            val duration = state.durationMs.coerceAtLeast(1L)
+            SonoraProgressBar(
+                progress = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
+                style = prefs.progressBarStyle,
+                isPlaying = state.isPlaying,
+                onSeekFraction = { onSeek((it * duration).toLong()) }
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(ShareHelper.formatDuration(state.positionMs), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Serif)
+                Text(ShareHelper.formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Serif)
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Minimal Architectural Ring Controls
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onToggleShuffle) {
+                    Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (state.shuffleEnabled) palette.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onPrev) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.cd_previous), modifier = Modifier.size(30.dp))
+                }
+                OutlinedIconButton(
+                    onClick = onTogglePlayPause,
+                    shape = RoundedCornerShape(4.dp),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    Icon(
+                        if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(R.string.cd_play_pause),
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+                IconButton(onClick = onNext) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), modifier = Modifier.size(30.dp))
+                }
+                IconButton(onClick = onCycleRepeat) {
+                    Icon(if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, contentDescription = "Repeat", tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) palette.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = lineColor)
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onLyricsClick) { Text(if (lyricsEnabled) "ARTWORK" else "LYRICS", style = MaterialTheme.typography.labelSmall) }
+                TextButton(onClick = onOpenEq) { Text("EQ", style = MaterialTheme.typography.labelSmall) }
+                TextButton(onClick = onOpenSpeed) { Text("${state.playbackSpeed}X", style = MaterialTheme.typography.labelSmall) }
+                TextButton(onClick = onOpenSleep) { Text("TIMER", style = MaterialTheme.typography.labelSmall) }
+            }
+
+            Spacer(Modifier.weight(0.2f))
+        }
+    }
+}
+
 @Composable
 private fun InPlaceLyricsBox(
     lines: List<LrcLine>,
@@ -769,7 +1217,6 @@ private fun ImmersiveFullScreenLyrics(
                 detectTapGestures(onTap = { onExitImmersive() })
             }
     ) {
-        // Blurred background artwork ONLY during full-screen lyrics mode
         if (!artUri.isNullOrBlank()) {
             AsyncImage(
                 model = artUri,
@@ -796,7 +1243,6 @@ private fun ImmersiveFullScreenLyrics(
 
             Spacer(Modifier.height(16.dp))
 
-            // Playback controls are completely hidden in immersive full-screen lyrics mode
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(vertical = 56.dp),

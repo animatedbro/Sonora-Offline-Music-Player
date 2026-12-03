@@ -74,7 +74,12 @@ import coil.compose.AsyncImage
 import com.sonora.player.R
 import com.sonora.player.data.local.entity.PlaylistEntity
 import com.sonora.player.data.local.entity.SongEntity
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.sonora.player.data.preferences.NowPlayingStyle
 import com.sonora.player.playback.PlaybackUiState
+import com.sonora.player.ui.util.rememberArtworkPalette
 import com.sonora.player.ui.util.ShareHelper
 
 @Composable
@@ -253,91 +258,215 @@ fun MiniPlayerBar(
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onOpenNowPlaying: () -> Unit,
+    nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.DEFAULT,
+    progressBarStyle: ProgressBarStyle = ProgressBarStyle.NORMAL,
     modifier: Modifier = Modifier
 ) {
     val song = playbackState.currentSong ?: return
     val haptic = LocalHapticFeedback.current
+    val palette = rememberArtworkPalette(song.albumArtUri)
     val progress = if (playbackState.durationMs > 0) {
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clickable(onClick = onOpenNowPlaying),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 6.dp
-    ) {
-        Column {
-            Row(
-                modifier = Modifier
+    when (nowPlayingStyle) {
+        NowPlayingStyle.DEFAULT -> {
+            Surface(
+                modifier = modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .clickable(onClick = onOpenNowPlaying),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 6.dp
             ) {
-                ArtworkImage(
-                    artUri = song.albumArtUri,
-                    contentDescription = stringResource(R.string.cd_album_art),
-                    modifier = Modifier.size(44.dp),
-                    cornerRadius = 10.dp
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = song.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = song.artistName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (playbackState.isPlaying) {
-                    AnimatedWaveformBars(
-                        isPlaying = true,
+                Column {
+                    Row(
                         modifier = Modifier
-                            .size(width = 22.dp, height = 16.dp)
-                            .padding(end = 4.dp)
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onTogglePlayPause()
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ArtworkImage(
+                            artUri = song.albumArtUri,
+                            contentDescription = stringResource(R.string.cd_album_art),
+                            modifier = Modifier.size(44.dp),
+                            cornerRadius = 10.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(song.artistName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (playbackState.isPlaying) {
+                            AnimatedWaveformBars(
+                                isPlaying = true,
+                                modifier = Modifier
+                                    .size(width = 22.dp, height = 16.dp)
+                                    .padding(end = 4.dp)
+                            )
+                        }
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTogglePlayPause()
+                        }) {
+                            Icon(
+                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(R.string.cd_play_pause)
+                            )
+                        }
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSkipNext()
+                        }) {
+                            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next))
+                        }
                     }
-                ) {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = stringResource(R.string.cd_play_pause)
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSkipNext()
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.cd_next)
+                    SonoraProgressBar(
+                        progress = progress,
+                        style = progressBarStyle,
+                        isPlaying = playbackState.isPlaying
                     )
                 }
             }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
+        }
+
+        NowPlayingStyle.BUBBLY_POP -> {
+            // Pill-shaped colorful pop capsule with circular art & chunky play pill
+            Surface(
+                modifier = modifier
                     .fillMaxWidth()
-                    .height(2.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color.Transparent
-            )
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .clickable(onClick = onOpenNowPlaying),
+                shape = CircleShape,
+                color = palette.primary.copy(alpha = 0.24f),
+                border = BorderStroke(2.dp, palette.primary.copy(alpha = 0.75f)),
+                tonalElevation = 8.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ArtworkImage(
+                        artUri = song.albumArtUri,
+                        contentDescription = stringResource(R.string.cd_album_art),
+                        modifier = Modifier.size(48.dp),
+                        cornerRadius = 24.dp
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "${song.artistName} · ${song.genre}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTogglePlayPause()
+                        },
+                        shape = CircleShape,
+                        color = palette.primary,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(R.string.cd_play_pause),
+                                tint = Color.Black
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSkipNext()
+                    }) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next))
+                    }
+                }
+            }
+        }
+
+        NowPlayingStyle.ARTISTIC_GALLERY -> {
+            // Sharp-edged editorial museum plaque with hairline frame & serif typography
+            Surface(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .clickable(onClick = onOpenNowPlaying),
+                shape = RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ArtworkImage(
+                            artUri = song.albumArtUri,
+                            contentDescription = stringResource(R.string.cd_album_art),
+                            modifier = Modifier.size(42.dp),
+                            cornerRadius = 2.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                song.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontFamily = FontFamily.Serif,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                song.artistName.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTogglePlayPause()
+                        }) {
+                            Icon(
+                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(R.string.cd_play_pause)
+                            )
+                        }
+                        IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSkipNext()
+                        }) {
+                            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next))
+                        }
+                    }
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.5.dp),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        trackColor = Color.Transparent
+                    )
+                }
+            }
         }
     }
 }

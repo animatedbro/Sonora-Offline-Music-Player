@@ -138,7 +138,9 @@ fun SonoraAppScaffold(
                             playbackState = playbackState,
                             onTogglePlayPause = { viewModel.playbackController.togglePlayPause() },
                             onSkipNext = { viewModel.playbackController.skipNext() },
-                            onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) }
+                            onOpenNowPlaying = { navController.navigate(SonoraRoute.NowPlaying.route) },
+                            nowPlayingStyle = prefs.nowPlayingStyle,
+                            progressBarStyle = prefs.progressBarStyle
                         )
                     }
                     NavigationBar {
