@@ -27,6 +27,7 @@ import com.sonora.player.domain.stats.MonthlyInsights
 import com.sonora.player.domain.stats.WrappedReport
 import com.sonora.player.playback.PlaybackController
 import com.sonora.player.playback.PlaybackUiState
+import com.sonora.player.ui.theme.AppColorScheme
 import com.sonora.player.ui.theme.ThemeMode
 import com.sonora.player.ui.util.SearchMatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -399,6 +400,7 @@ class SonoraMainViewModel @Inject constructor(
 
     // Settings mutations
     fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { prefsRepo.setThemeMode(mode) } }
+    fun setAppColorScheme(scheme: AppColorScheme) { viewModelScope.launch { prefsRepo.setAppColorScheme(scheme) } }
     fun setNowPlayingStyle(style: NowPlayingStyle) { viewModelScope.launch { prefsRepo.setNowPlayingStyle(style) } }
     fun setProgressBarStyle(style: ProgressBarStyle) { viewModelScope.launch { prefsRepo.setProgressBarStyle(style) } }
     fun setArtworkCornerStyle(style: ArtworkCornerStyle) { viewModelScope.launch { prefsRepo.setArtworkCornerStyle(style) } }

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.sonora.player.ui.theme.AppColorScheme
 import com.sonora.player.ui.theme.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +50,7 @@ enum class ArtworkMotionStyle(val label: String) {
 
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val appColorScheme: AppColorScheme = AppColorScheme.DEFAULT,
     val minDurationSec: Int = 30,
     val reelsStartFromHighlight: Boolean = false,
     val crossfadeSec: Int = 0,
@@ -78,6 +80,7 @@ class UserPreferencesRepository @Inject constructor(
 ) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_COLOR_SCHEME = stringPreferencesKey("app_color_scheme")
         val MIN_DURATION_SEC = intPreferencesKey("min_duration_sec")
         val REELS_HIGHLIGHT = booleanPreferencesKey("reels_start_highlight")
         val CROSSFADE_SEC = intPreferencesKey("crossfade_sec")
@@ -105,6 +108,8 @@ class UserPreferencesRepository @Inject constructor(
         UserPreferences(
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.DARK,
+            appColorScheme = prefs[Keys.APP_COLOR_SCHEME]?.let { runCatching { AppColorScheme.valueOf(it) }.getOrNull() }
+                ?: AppColorScheme.DEFAULT,
             minDurationSec = prefs[Keys.MIN_DURATION_SEC] ?: 30,
             reelsStartFromHighlight = prefs[Keys.REELS_HIGHLIGHT] ?: false,
             crossfadeSec = prefs[Keys.CROSSFADE_SEC] ?: 0,
@@ -133,6 +138,10 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     suspend fun getSnapshot(): UserPreferences = preferences.first()
+
+    suspend fun setAppColorScheme(scheme: AppColorScheme) {
+        context.dataStore.edit { it[Keys.APP_COLOR_SCHEME] = scheme.name }
+    }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -30,20 +31,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,6 +59,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -75,15 +74,29 @@ import com.sonora.player.data.repository.DailyFiveItem
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.AnimatedWaveformBars
 import com.sonora.player.ui.components.ArtworkImage
-import com.sonora.player.ui.theme.CoralAccent
-import com.sonora.player.ui.theme.LavenderSecondary
-import com.sonora.player.ui.util.rememberArtworkPalette
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private val P5Black = Color(0xFF09090B)
+private val P5Crimson = Color(0xFFE60012)
+private val P5CrimsonBright = Color(0xFFFF1E34)
+private val P5Gold = Color(0xFFFFD600)
+private val P5White = Color(0xFFFAFAFA)
+
+private fun p5SlantShape(skewPx: Float = 26f) = GenericShape { size, _ ->
+    val s = skewPx.coerceAtMost(size.width * 0.2f)
+    moveTo(s, 0f)
+    lineTo(size.width, 0f)
+    lineTo(size.width - s, size.height)
+    lineTo(0f, size.height)
+    close()
+}
 
 private enum class PackStage {
     SEALED,
@@ -104,6 +117,21 @@ fun DailyPackScreen(
     var stage by remember { mutableStateOf(PackStage.SEALED) }
     var cardIndex by remember { mutableIntStateOf(0) }
 
+    // Animated P5 Showtime starburst & crimson diagonal slash background
+    val showtimeAnim = rememberInfiniteTransition(label = "p5ShowtimeBg")
+    val rayAngle by showtimeAnim.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+        label = "p5RaySpin"
+    )
+    val slashSweep by showtimeAnim.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse),
+        label = "p5Slash"
+    )
+
     // Autoplay each song as its card is shown
     LaunchedEffect(stage, cardIndex, dailyFive.size) {
         if (stage == PackStage.REVEALING && cardIndex in dailyFive.indices) {
@@ -119,25 +147,58 @@ fun DailyPackScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF14131C),
-                        Color(0xFF0E0E12),
-                        Color(0xFF1A1624)
-                    )
-                )
+                Brush.verticalGradient(listOf(P5Black, Color(0xFF1A0407), P5Black))
             )
-            .padding(20.dp)
     ) {
-        // Top-right Skip button always available
-        TextButton(
+        // Persona 5 Showtime radiating starburst & dynamic crimson diagonal slashes
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.48f
+            val radius = size.maxDimension * 0.9f
+            val rayCount = 12
+            for (i in 0 until rayCount) {
+                val a1 = Math.toRadians((rayAngle + i * (360f / rayCount)).toDouble())
+                val a2 = Math.toRadians((rayAngle + i * (360f / rayCount) + 12f).toDouble())
+                val path = Path().apply {
+                    moveTo(cx, cy)
+                    lineTo((cx + radius * cos(a1)).toFloat(), (cy + radius * sin(a1)).toFloat())
+                    lineTo((cx + radius * cos(a2)).toFloat(), (cy + radius * sin(a2)).toFloat())
+                    close()
+                }
+                drawPath(path, color = P5Crimson.copy(alpha = if (i % 2 == 0) 0.16f else 0.06f))
+            }
+
+            val shift = slashSweep * 70f
+            val slash = Path().apply {
+                moveTo(0f, size.height * 0.72f - shift)
+                lineTo(size.width, size.height * 0.54f + shift)
+                lineTo(size.width, size.height * 0.64f + shift)
+                lineTo(0f, size.height * 0.82f - shift)
+                close()
+            }
+            drawPath(slash, color = P5CrimsonBright.copy(alpha = 0.25f))
+        }
+
+        // Top-right skewed Skip button
+        Surface(
             onClick = {
                 viewModel.markTodayPackOpened()
                 onFinishToHome()
             },
-            modifier = Modifier.align(Alignment.TopEnd)
+            shape = p5SlantShape(18f),
+            color = P5White,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(20.dp)
+                .graphicsLayer { rotationZ = -2f }
         ) {
-            Text("Skip", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.8f))
+            Text(
+                "SKIP >>",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black,
+                color = P5Black,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
 
         if (dailyFive.isEmpty()) {
@@ -148,60 +209,62 @@ fun DailyPackScreen(
             return@Box
         }
 
-        AnimatedContent(
-            targetState = stage,
-            modifier = Modifier.fillMaxSize(),
-            label = "packStage"
-        ) { currentStage ->
-            when (currentStage) {
-                PackStage.SEALED -> {
-                    SealedPackView(
-                        hapticsEnabled = prefs.hapticsEnabled,
-                        onTornOpen = {
-                            viewModel.markTodayPackOpened()
-                            if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            stage = PackStage.REVEALING
-                        }
-                    )
-                }
-
-                PackStage.REVEALING -> {
-                    val item = dailyFive.getOrNull(cardIndex)
-                    if (item != null) {
-                        RevealCardView(
-                            item = item,
-                            cardNumber = cardIndex + 1,
-                            totalCards = dailyFive.size,
-                            isPlaying = playbackState.isPlaying,
+        Box(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+            AnimatedContent(
+                targetState = stage,
+                modifier = Modifier.fillMaxSize(),
+                label = "p5PackStage"
+            ) { currentStage ->
+                when (currentStage) {
+                    PackStage.SEALED -> {
+                        SealedShowtimePackView(
                             hapticsEnabled = prefs.hapticsEnabled,
-                            onFlickedOff = {
-                                if (cardIndex < dailyFive.lastIndex) {
-                                    cardIndex++
-                                } else {
-                                    stage = PackStage.SUMMARY
-                                }
+                            onTornOpen = {
+                                viewModel.markTodayPackOpened()
+                                if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                stage = PackStage.REVEALING
                             }
                         )
                     }
-                }
 
-                PackStage.SUMMARY -> {
-                    PackSummaryView(
-                        items = dailyFive,
-                        onPlayAll = {
-                            viewModel.markTodayPackOpened()
-                            viewModel.playbackController.playSongs(
-                                songs = dailyFive.map { it.song },
-                                startIndex = 0,
-                                source = PlaybackSource.DAILY_FIVE
+                    PackStage.REVEALING -> {
+                        val item = dailyFive.getOrNull(cardIndex)
+                        if (item != null) {
+                            ShowtimeRevealCardView(
+                                item = item,
+                                cardNumber = cardIndex + 1,
+                                totalCards = dailyFive.size,
+                                isPlaying = playbackState.isPlaying,
+                                hapticsEnabled = prefs.hapticsEnabled,
+                                onFlickedOff = {
+                                    if (cardIndex < dailyFive.lastIndex) {
+                                        cardIndex++
+                                    } else {
+                                        stage = PackStage.SUMMARY
+                                    }
+                                }
                             )
-                            onFinishToHome()
-                        },
-                        onExit = {
-                            viewModel.markTodayPackOpened()
-                            onFinishToHome()
                         }
-                    )
+                    }
+
+                    PackStage.SUMMARY -> {
+                        ShowtimeSummaryView(
+                            items = dailyFive,
+                            onPlayAll = {
+                                viewModel.markTodayPackOpened()
+                                viewModel.playbackController.playSongs(
+                                    songs = dailyFive.map { it.song },
+                                    startIndex = 0,
+                                    source = PlaybackSource.DAILY_FIVE
+                                )
+                                onFinishToHome()
+                            },
+                            onExit = {
+                                viewModel.markTodayPackOpened()
+                                onFinishToHome()
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -209,24 +272,20 @@ fun DailyPackScreen(
 }
 
 @Composable
-private fun SealedPackView(
+private fun SealedShowtimePackView(
     hapticsEnabled: Boolean,
     onTornOpen: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     var tearProgress by remember { mutableFloatStateOf(0f) }
     var lastTickStep by remember { mutableIntStateOf(0) }
-    val shimmer = rememberInfiniteTransition(label = "foilShimmer")
-    val shimmerOffset by shimmer.animateFloat(
-        initialValue = -300f,
-        targetValue = 900f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shimmerX"
+    val pulse = rememberInfiniteTransition(label = "p5CallingCard")
+    val cardTilt by pulse.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse),
+        label = "p5CardTilt"
     )
-
     val todayText = LocalDate.now().format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
 
     Column(
@@ -234,134 +293,137 @@ private fun SealedPackView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        Surface(
+            color = P5Crimson,
+            shape = p5SlantShape(22f),
+            modifier = Modifier.graphicsLayer { rotationZ = -2f }
+        ) {
+            Text(
+                text = "IT'S SHOWTIME!",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black,
+                color = P5White,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
-            text = "YOUR DAILY PACK",
-            style = MaterialTheme.typography.labelLarge,
-            color = CoralAccent
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "Five curated tracks for today",
+            text = "DAILY FIVE CALLING CARD",
             style = MaterialTheme.typography.headlineLarge,
-            color = Color.White,
+            fontWeight = FontWeight.Black,
+            color = P5White,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(26.dp))
 
-        // Foil Packet Card
+        // P5R Calling-Card Foil Packet
         Box(
             modifier = Modifier
-                .fillMaxWidth(0.78f)
+                .fillMaxWidth(0.80f)
                 .aspectRatio(0.68f)
-                .clip(RoundedCornerShape(28.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color(0xFF231F35), Color(0xFF332638), Color(0xFF1B1B28)),
-                        start = Offset(shimmerOffset, 0f),
-                        end = Offset(shimmerOffset + 450f, 700f)
-                    )
-                )
+                .graphicsLayer { rotationZ = cardTilt }
         ) {
-            // Subtle foil ring art
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.linearGradient(listOf(CoralAccent.copy(alpha = 0.25f), LavenderSecondary.copy(alpha = 0.25f))),
-                    radius = size.minDimension * 0.38f
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.10f),
-                    radius = size.minDimension * 0.24f
-                )
-            }
-
-            // Tear Strip at top of packet
+            // Crimson offset shadow slab
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                CoralAccent.copy(alpha = 0.9f),
-                                LavenderSecondary.copy(alpha = 0.9f)
+                    .fillMaxSize()
+                    .offset(x = 10.dp, y = 10.dp)
+                    .background(P5Crimson, RoundedCornerShape(14.dp))
+            )
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = P5Black,
+                border = BorderStroke(3.dp, P5White),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // Tear Strip across the top
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(66.dp)
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.horizontalGradient(listOf(P5Crimson, P5Gold))
                             )
-                        )
-                    )
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { _, dragAmount ->
-                                tearProgress = (tearProgress + (dragAmount / size.width.toFloat())).coerceIn(0f, 1f)
-                                val step = (tearProgress * 10).toInt()
-                                if (step > lastTickStep && hapticsEnabled) {
-                                    lastTickStep = step
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                if (tearProgress >= 0.72f) {
-                                    onTornOpen()
-                                }
-                            },
-                            onDragEnd = {
-                                if (tearProgress < 0.72f) {
-                                    tearProgress = 0f
-                                    lastTickStep = 0
-                                }
+                            .pointerInput(Unit) {
+                                detectHorizontalDragGestures(
+                                    onHorizontalDrag = { _, dragAmount ->
+                                        tearProgress = (tearProgress + (dragAmount / size.width.toFloat())).coerceIn(0f, 1f)
+                                        val step = (tearProgress * 10).toInt()
+                                        if (step > lastTickStep && hapticsEnabled) {
+                                            lastTickStep = step
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        if (tearProgress >= 0.72f) {
+                                            onTornOpen()
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        if (tearProgress < 0.72f) {
+                                            tearProgress = 0f
+                                            lastTickStep = 0
+                                        }
+                                    }
+                                )
                             }
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.offset { IntOffset((tearProgress * 220f).roundToInt(), 0) }
+                        ) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = P5Black)
+                            Text(
+                                text = if (tearProgress > 0.1f) "UNLEASHING…" else "SLIDE FOR SHOWTIME",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Black,
+                                color = P5Black
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = P5Gold, modifier = Modifier.size(48.dp))
+                        Spacer(Modifier.height(14.dp))
+                        Surface(color = P5White, shape = p5SlantShape(16f)) {
+                            Text(
+                                text = "SONORA",
+                                style = MaterialTheme.typography.displayMedium,
+                                fontWeight = FontWeight.Black,
+                                color = P5Black,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "TAKE YOUR TRACKS",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Black,
+                            color = P5CrimsonBright
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = todayText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = P5White.copy(alpha = 0.72f)
                         )
                     }
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.offset { IntOffset((tearProgress * 220f).roundToInt(), 0) }
-                ) {
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.Black)
-                    Text(
-                        text = if (tearProgress > 0.1f) "KEEP SLIDING…" else "SLIDE TO TEAR OPEN",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black
-                    )
                 }
-            }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = CoralAccent,
-                    modifier = Modifier.size(44.dp)
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "SONORA",
-                    style = MaterialTheme.typography.displayMedium,
-                    color = Color.White
-                )
-                Text(
-                    text = "DAILY FIVE EDITION",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = LavenderSecondary
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = todayText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.65f)
-                )
             }
         }
     }
 }
 
 @Composable
-private fun RevealCardView(
+private fun ShowtimeRevealCardView(
     item: DailyFiveItem,
     cardNumber: Int,
     totalCards: Int,
@@ -371,16 +433,22 @@ private fun RevealCardView(
 ) {
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val palette = rememberArtworkPalette(item.song.albumArtUri)
 
-    val offsetX = remember(item.song.id) { Animatable(0f) }
+    val offsetX = remember(item.song.id) { Animatable(-600f) }
     val offsetY = remember(item.song.id) { Animatable(0f) }
-    val entranceScale = remember(item.song.id) { Animatable(0.82f) }
+    val entranceScale = remember(item.song.id) { Animatable(0.76f) }
 
+    // Snappy P5 Showtime slam-in entrance
     LaunchedEffect(item.song.id) {
+        launch {
+            offsetX.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            )
+        }
         entranceScale.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
         )
     }
 
@@ -389,21 +457,27 @@ private fun RevealCardView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "CARD $cardNumber OF $totalCards",
-            style = MaterialTheme.typography.labelLarge,
-            color = CoralAccent
-        )
-        Spacer(Modifier.height(16.dp))
-
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 10.dp,
+            color = P5Gold,
+            shape = p5SlantShape(18f),
+            modifier = Modifier.graphicsLayer { rotationZ = -2f }
+        ) {
+            Text(
+                text = "SHOWTIME // $cardNumber OF $totalCards",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black,
+                color = P5Black,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth(0.86f)
                 .scale(entranceScale.value)
                 .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
-                .rotate(offsetX.value / 28f)
+                .rotate(-2f + offsetX.value / 26f)
                 .pointerInput(item.song.id) {
                     detectDragGestures(
                         onDrag = { change, dragAmount ->
@@ -415,7 +489,7 @@ private fun RevealCardView(
                         },
                         onDragEnd = {
                             val dist = abs(offsetX.value) + abs(offsetY.value)
-                            if (dist > 220f) {
+                            if (dist > 200f) {
                                 if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 scope.launch {
                                     val targetX = if (abs(offsetX.value) >= abs(offsetY.value)) {
@@ -424,8 +498,8 @@ private fun RevealCardView(
                                     val targetY = if (abs(offsetY.value) > abs(offsetX.value)) {
                                         if (offsetY.value >= 0) 1600f else -1600f
                                     } else offsetY.value * 2f
-                                    launch { offsetX.animateTo(targetX, tween(220)) }
-                                    offsetY.animateTo(targetY, tween(220))
+                                    launch { offsetX.animateTo(targetX, tween(190)) }
+                                    offsetY.animateTo(targetY, tween(190))
                                     onFlickedOff()
                                 }
                             } else {
@@ -438,83 +512,96 @@ private fun RevealCardView(
                     )
                 }
         ) {
-            Column(
+            // Bold crimson offset slab
+            Box(
                 modifier = Modifier
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                palette.primary.copy(alpha = 0.38f),
-                                palette.background,
-                                Color(0xFF14141B)
-                            )
-                        )
-                    )
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .matchParentSize()
+                    .offset(x = 10.dp, y = 10.dp)
+                    .background(P5Crimson, RoundedCornerShape(12.dp))
+            )
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = P5Black,
+                border = BorderStroke(3.dp, P5White),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                ArtworkImage(
-                    artUri = item.song.albumArtUri,
-                    contentDescription = item.song.title,
-                    cornerRadius = 20.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                )
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    AnimatedWaveformBars(
-                        isPlaying = isPlaying,
-                        barColor = CoralAccent,
-                        modifier = Modifier.size(width = 24.dp, height = 16.dp)
+                    ArtworkImage(
+                        artUri = item.song.albumArtUri,
+                        contentDescription = item.song.title,
+                        cornerRadius = 6.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        AnimatedWaveformBars(
+                            isPlaying = isPlaying,
+                            barColor = P5Gold,
+                            modifier = Modifier.size(width = 24.dp, height = 16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (item.isFreshPick) "FRESH PICK · ${item.song.genre.uppercase()}" else "ROTATION · ${item.song.genre.uppercase()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black,
+                            color = P5Gold
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Surface(color = P5White, shape = p5SlantShape(14f)) {
+                        Text(
+                            text = item.song.title.uppercase(),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = P5Black,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = if (item.isFreshPick) "FRESH FIND · ${item.song.genre}" else "ROTATION · ${item.song.genre}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CoralAccent
+                        text = item.song.artistName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = P5CrimsonBright,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = item.reason,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = P5White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = item.song.title,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = item.song.artistName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.78f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = item.reason,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LavenderSecondary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2
-                )
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
         Text(
-            text = "Swipe card in any direction to flick to next",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.6f)
+            text = "FLICK CARD IN ANY DIRECTION",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Black,
+            color = P5White.copy(alpha = 0.7f)
         )
     }
 }
 
 @Composable
-private fun PackSummaryView(
+private fun ShowtimeSummaryView(
     items: List<DailyFiveItem>,
     onPlayAll: () -> Unit,
     onExit: () -> Unit
@@ -524,24 +611,40 @@ private fun PackSummaryView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 42.dp),
+            .padding(top = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("TODAY'S MOOD", style = MaterialTheme.typography.labelLarge, color = CoralAccent)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = mood.first,
-                style = MaterialTheme.typography.displayMedium,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(6.dp))
+            Surface(
+                color = P5Crimson,
+                shape = p5SlantShape(18f),
+                modifier = Modifier.graphicsLayer { rotationZ = -2f }
+            ) {
+                Text(
+                    "ALL-OUT SHOWTIME MOOD",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Black,
+                    color = P5White,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Surface(color = P5White, shape = p5SlantShape(18f)) {
+                Text(
+                    text = mood.first.uppercase(),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Black,
+                    color = P5Black,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = mood.second,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.75f),
+                color = P5White.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
@@ -553,22 +656,23 @@ private fun PackSummaryView(
         ) {
             itemsIndexed(items, key = { _, it -> it.song.id }) { idx, item ->
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF1D1C26),
-                    modifier = Modifier.width(156.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    color = P5Black,
+                    border = BorderStroke(2.dp, P5White),
+                    modifier = Modifier.width(158.dp)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("#${idx + 1}", style = MaterialTheme.typography.labelSmall, color = CoralAccent)
+                        Text("0${idx + 1}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Black, color = P5Gold)
                         Spacer(Modifier.height(6.dp))
                         ArtworkImage(
                             artUri = item.song.albumArtUri,
                             contentDescription = item.song.title,
-                            modifier = Modifier.size(132.dp),
-                            cornerRadius = 14.dp
+                            modifier = Modifier.size(134.dp),
+                            cornerRadius = 6.dp
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text(item.song.title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(item.song.artistName, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.68f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(item.song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = P5White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(item.song.artistName, style = MaterialTheme.typography.bodyMedium, color = P5CrimsonBright, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -580,26 +684,36 @@ private fun PackSummaryView(
                 .padding(bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedButton(
+            Surface(
                 onClick = onExit,
-                shape = CircleShape,
+                shape = p5SlantShape(18f),
+                color = P5Black,
+                border = BorderStroke(2.dp, P5White),
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
             ) {
-                Text("Exit", color = Color.White)
+                Box(contentAlignment = Alignment.Center) {
+                    Text("EXIT", fontWeight = FontWeight.Black, color = P5White)
+                }
             }
-            Button(
+            Surface(
                 onClick = onPlayAll,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = CoralAccent),
+                shape = p5SlantShape(18f),
+                color = P5Crimson,
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
             ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black)
-                Spacer(Modifier.width(6.dp))
-                Text("Play All", color = Color.Black)
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = P5White)
+                    Spacer(Modifier.width(6.dp))
+                    Text("PLAY ALL", fontWeight = FontWeight.Black, color = P5White)
+                }
             }
         }
     }
@@ -609,9 +723,9 @@ private fun computePackMood(items: List<DailyFiveItem>): Pair<String, String> {
     val topGenre = items.groupingBy { it.song.genre }.eachCount().maxByOrNull { it.value }?.key ?: "Eclectic"
     val hour = LocalTime.now().hour
     return when {
-        hour >= 21 || hour < 5 -> "Midnight Velvet" to "Deep $topGenre tones tailored for late-night listening."
-        hour in 5..10 -> "Golden Morning" to "A crisp $topGenre blend to ease into your day."
-        items.count { it.isFreshPick } >= 2 -> "Curious Explorer" to "Familiar favorites paired with fresh $topGenre discoveries."
-        else -> "Gallery Resonance" to "A balanced $topGenre mix pulled straight from your rotation."
+        hour >= 21 || hour < 5 -> "Midnight Phantom" to "Deep $topGenre tones tailored for late-night listening."
+        hour in 5..10 -> "Golden Dawn" to "A crisp $topGenre blend to launch your day."
+        items.count { it.isFreshPick } >= 2 -> "Wildcard Explorer" to "Familiar favorites paired with fresh $topGenre discoveries."
+        else -> "Velvet Showtime" to "A bold $topGenre mix pulled straight from your rotation."
     }
 }

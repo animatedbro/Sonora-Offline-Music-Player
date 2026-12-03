@@ -291,6 +291,7 @@ fun NowPlayingScreen(
                     song = song,
                     state = state,
                     prefs = prefs,
+                    palette = palette,
                     isLiked = song.id in likedIds,
                     lyricsEnabled = lyricsEnabled,
                     parsedLyrics = parsedLyrics,
@@ -1202,13 +1203,24 @@ private fun ArtisticGalleryNowPlayingLayout(
 }
 
 // ==============================================================================
-// STYLE 4: JAP R&B (Persona 3 Reload Inspired — Midnight Blue, Electric Cyan, Sleek Slanted Shards!)
+// STYLE 4: JAP R&B (Persona 3 Reload UI — Artwork Palette, Snappy Animations, True Skewed Cut-Ins!)
 // ==============================================================================
+private fun skewedParallelogram(skewPx: Float = 28f): androidx.compose.foundation.shape.GenericShape =
+    androidx.compose.foundation.shape.GenericShape { size, _ ->
+        val s = skewPx.coerceAtMost(size.width * 0.25f)
+        moveTo(s, 0f)
+        lineTo(size.width, 0f)
+        lineTo(size.width - s, size.height)
+        lineTo(0f, size.height)
+        close()
+    }
+
 @Composable
 private fun JapRnbNowPlayingLayout(
     song: SongEntity,
     state: PlaybackUiState,
     prefs: UserPreferences,
+    palette: ArtworkPaletteColors,
     isLiked: Boolean,
     lyricsEnabled: Boolean,
     parsedLyrics: List<LrcLine>,
@@ -1229,59 +1241,83 @@ private fun JapRnbNowPlayingLayout(
     onTapToFullscreenLyrics: () -> Unit,
     onChangeLyricsSource: () -> Unit
 ) {
-    val p3DeepNavy = Color(0xFF051126)
-    val p3RoyalBlue = Color(0xFF0D2E63)
-    val p3Cyan = Color(0xFF1EE3CF)
-    val p3Ice = Color(0xFFB8F8F2)
-
-    val anim = rememberInfiniteTransition(label = "p3rMotion")
-    val drift by anim.animateFloat(
+    // Fast, snappy Persona 3 Reload style continuous motion
+    val fastAnim = rememberInfiniteTransition(label = "p3rFast")
+    val sweep by fastAnim.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Reverse),
-        label = "p3Drift"
+        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Reverse),
+        label = "p3rSweep"
     )
-    val pulseScale by animateFloatAsState(
-        targetValue = if (state.isPlaying) 1.0f else 0.94f,
-        label = "p3Pulse"
+    val spinReticle by fastAnim.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(5500, easing = LinearEasing), RepeatMode.Restart),
+        label = "p3rReticle"
     )
+    val pulseBeat by fastAnim.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.03f,
+        animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse),
+        label = "p3rBeat"
+    )
+    val artScale = if (state.isPlaying) pulseBeat else 0.94f
+
+    val slantShape = remember { skewedParallelogram(32f) }
+    val subtleSlant = remember { skewedParallelogram(20f) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(listOf(p3RoyalBlue, p3DeepNavy, Color(0xFF030914)))
+                Brush.verticalGradient(
+                    listOf(
+                        palette.primary.copy(alpha = 0.45f),
+                        palette.secondary.copy(alpha = 0.28f),
+                        palette.background.copy(alpha = 0.96f),
+                        Color(0xFF07080D)
+                    )
+                )
             )
     ) {
-        // Animated P3R-inspired slanted water/shard polygons
+        // Fast-moving Persona 3 Reload diagonal cut-in shards & target reticle
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val shift = drift * 40f
-            val shard1 = Path().apply {
-                moveTo(0f, size.height * 0.14f + shift)
-                lineTo(size.width * 0.85f, 0f)
-                lineTo(size.width, size.height * 0.22f - shift)
-                lineTo(0f, size.height * 0.36f + shift)
+            val offset = sweep * 110f
+            val topSlash = Path().apply {
+                moveTo(0f, size.height * 0.08f + offset * 0.4f)
+                lineTo(size.width, 0f)
+                lineTo(size.width, size.height * 0.24f - offset * 0.5f)
+                lineTo(0f, size.height * 0.36f + offset * 0.3f)
                 close()
             }
-            drawPath(shard1, color = p3Cyan.copy(alpha = 0.10f))
+            drawPath(topSlash, color = palette.primary.copy(alpha = 0.20f))
 
-            val shard2 = Path().apply {
-                moveTo(size.width * 0.2f, size.height * 0.72f - shift)
-                lineTo(size.width, size.height * 0.56f + shift)
-                lineTo(size.width, size.height * 0.84f)
-                lineTo(0f, size.height * 0.92f)
+            val midSlash = Path().apply {
+                moveTo(0f, size.height * 0.52f - offset * 0.6f)
+                lineTo(size.width, size.height * 0.40f + offset * 0.5f)
+                lineTo(size.width, size.height * 0.56f + offset * 0.4f)
+                lineTo(0f, size.height * 0.68f - offset * 0.3f)
                 close()
             }
-            drawPath(shard2, color = p3Cyan.copy(alpha = 0.12f))
+            drawPath(midSlash, color = palette.secondary.copy(alpha = 0.16f))
+
+            val bottomSlash = Path().apply {
+                moveTo(size.width * 0.12f, size.height * 0.80f - offset * 0.4f)
+                lineTo(size.width, size.height * 0.68f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(bottomSlash, color = palette.primary.copy(alpha = 0.22f))
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 22.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Slanted Top HUD Bar
+            // Sharp Skewed P3R Top HUD (Genre only, no Full Moon text)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1289,72 +1325,100 @@ private fun JapRnbNowPlayingLayout(
             ) {
                 Surface(
                     onClick = onDismiss,
-                    color = Color.White.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
-                    modifier = Modifier.graphicsLayer { rotationZ = -3f }
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = subtleSlant,
+                    border = BorderStroke(1.5.dp, palette.primary)
                 ) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_back), tint = Color.White, modifier = Modifier.padding(8.dp))
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
                 }
 
                 Surface(
-                    color = p3Cyan,
-                    shape = RoundedCornerShape(topStart = 14.dp, bottomEnd = 14.dp),
-                    modifier = Modifier.graphicsLayer { rotationZ = -2.5f }
+                    color = palette.primary,
+                    shape = slantShape
                 ) {
                     Text(
-                        text = if (state.isPlaying) "▶ FULL MOON // PLAYING" else "❚❚ STANDBY",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = song.genre.uppercase(),
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Black,
-                        color = p3DeepNavy,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        color = Color.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 7.dp)
                     )
                 }
 
                 Surface(
                     onClick = onOpenQueue,
-                    color = Color.White.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
-                    modifier = Modifier.graphicsLayer { rotationZ = 3f }
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = subtleSlant,
+                    border = BorderStroke(1.5.dp, palette.secondary)
                 ) {
-                    Icon(Icons.Rounded.QueueMusic, contentDescription = "Queue", tint = p3Cyan, modifier = Modifier.padding(8.dp))
+                    Icon(
+                        Icons.Rounded.QueueMusic,
+                        contentDescription = "Queue",
+                        tint = palette.secondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
                 }
             }
 
             Spacer(Modifier.weight(0.45f))
 
-            // Artwork with electric cyan offset slab & dynamic slight tilt
+            // Animated Rotating Geometric Reticle + Skewed Offset Artwork Shard
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.78f)
-                    .aspectRatio(1f)
-                    .scale(pulseScale)
-                    .graphicsLayer { rotationZ = if (lyricsEnabled) 0f else -2f + drift * 2.5f }
+                    .aspectRatio(1f),
+                contentAlignment = Alignment.Center
             ) {
                 if (!lyricsEnabled) {
+                    // Rotating sharp-cornered reticle frame behind artwork
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxSize(0.94f)
+                            .rotate(spinReticle)
+                            .background(Color.Transparent)
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawRect(
+                                color = palette.secondary.copy(alpha = 0.45f),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f)
+                            )
+                        }
+                    }
+                    // High-contrast offset color slab
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize(0.84f)
                             .offset(x = 10.dp, y = 10.dp)
-                            .background(p3Cyan, RoundedCornerShape(14.dp))
+                            .background(palette.primary)
                     )
                 }
+
                 AnimatedContent(
-                    targetState = lyricsEnabled && parsedLyrics.isNotEmpty(),
-                    modifier = Modifier.fillMaxSize(),
+                    targetState = Triple(song.id, lyricsEnabled && parsedLyrics.isNotEmpty(), song.albumArtUri),
+                    modifier = Modifier
+                        .fillMaxSize(0.84f)
+                        .scale(artScale),
                     label = "artOrLyricsP3R"
-                ) { showLyricsInPlace ->
+                ) { (_, showLyricsInPlace, art) ->
                     if (showLyricsInPlace) {
                         InPlaceLyricsBox(parsedLyrics, activeLyricIndex, onTapToFullscreenLyrics, onChangeLyricsSource)
                     } else {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(4.dp),
                             border = BorderStroke(2.5.dp, Color.White),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             ArtworkImage(
-                                artUri = song.albumArtUri,
+                                artUri = art,
                                 contentDescription = song.title,
-                                cornerRadius = 12.dp,
+                                cornerRadius = 2.dp,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -1362,9 +1426,9 @@ private fun JapRnbNowPlayingLayout(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(22.dp))
 
-            // High-Contrast Slanted Title & Artist HUD Block
+            // Overlapping P3R High-Contrast Skewed Ribbons for Song & Artist
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1372,41 +1436,49 @@ private fun JapRnbNowPlayingLayout(
                 Column(modifier = Modifier.weight(1f)) {
                     Surface(
                         color = Color.White,
-                        shape = RoundedCornerShape(topStart = 10.dp, bottomEnd = 10.dp),
-                        modifier = Modifier.graphicsLayer { rotationZ = -1f }
+                        shape = subtleSlant
                     ) {
                         Text(
                             text = song.title.uppercase(),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Black,
-                            color = p3DeepNavy,
+                            color = Color.Black,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp)
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "${song.artistName} // ${song.genre}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = p3Ice,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Spacer(Modifier.height(4.dp))
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.72f),
+                        shape = subtleSlant,
+                        border = BorderStroke(1.dp, palette.secondary.copy(alpha = 0.7f)),
+                        modifier = Modifier.offset(x = 10.dp)
+                    ) {
+                        Text(
+                            text = "${song.artistName} · ${song.albumName}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
+                        )
+                    }
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Surface(
                     onClick = onToggleLike,
-                    shape = RoundedCornerShape(topStart = 14.dp, bottomEnd = 14.dp),
-                    color = if (isLiked) p3Cyan else Color.White.copy(alpha = 0.14f),
-                    modifier = Modifier.size(48.dp)
+                    shape = subtleSlant,
+                    color = if (isLiked) palette.primary else Color.Black.copy(alpha = 0.55f),
+                    border = BorderStroke(1.5.dp, palette.primary),
+                    modifier = Modifier.size(width = 52.dp, height = 46.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = stringResource(R.string.cd_like),
-                            tint = if (isLiked) p3DeepNavy else Color.White
+                            tint = if (isLiked) Color.Black else Color.White
                         )
                     }
                 }
@@ -1422,26 +1494,27 @@ private fun JapRnbNowPlayingLayout(
                 onSeekFraction = { onSeek((it * duration).toLong()) }
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(ShareHelper.formatDuration(state.positionMs), style = MaterialTheme.typography.labelSmall, color = p3Cyan, fontWeight = FontWeight.Bold)
-                Text(ShareHelper.formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                Text(ShareHelper.formatDuration(state.positionMs), style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
+                Text(ShareHelper.formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.78f))
             }
 
             Spacer(Modifier.height(14.dp))
 
-            // Playful Angled P3R Command Deck
+            // Snappy Skewed P3R Command Deck
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onToggleShuffle) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (state.shuffleEnabled) p3Cyan else Color.White.copy(alpha = 0.6f))
+                    Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (state.shuffleEnabled) palette.primary else Color.White.copy(alpha = 0.65f))
                 }
                 Surface(
                     onClick = onPrev,
-                    color = Color.White.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(topStart = 14.dp, bottomEnd = 14.dp),
-                    modifier = Modifier.size(48.dp)
+                    color = Color.Black.copy(alpha = 0.6f),
+                    shape = subtleSlant,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+                    modifier = Modifier.size(width = 56.dp, height = 46.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.cd_previous), tint = Color.White)
@@ -1449,43 +1522,42 @@ private fun JapRnbNowPlayingLayout(
                 }
                 Surface(
                     onClick = onTogglePlayPause,
-                    color = p3Cyan,
-                    shape = RoundedCornerShape(topStart = 22.dp, bottomEnd = 22.dp, topEnd = 4.dp, bottomStart = 4.dp),
-                    modifier = Modifier
-                        .size(width = 86.dp, height = 62.dp)
-                        .graphicsLayer { rotationZ = -3f }
+                    color = palette.primary,
+                    shape = slantShape,
+                    modifier = Modifier.size(width = 96.dp, height = 58.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = stringResource(R.string.cd_play_pause),
-                            tint = p3DeepNavy,
-                            modifier = Modifier.size(36.dp)
+                            tint = Color.Black,
+                            modifier = Modifier.size(34.dp)
                         )
                     }
                 }
                 Surface(
                     onClick = onNext,
-                    color = Color.White.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(topStart = 14.dp, bottomEnd = 14.dp),
-                    modifier = Modifier.size(48.dp)
+                    color = Color.Black.copy(alpha = 0.6f),
+                    shape = subtleSlant,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+                    modifier = Modifier.size(width = 56.dp, height = 46.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), tint = Color.White)
                     }
                 }
                 IconButton(onClick = onCycleRepeat) {
-                    Icon(if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, contentDescription = "Repeat", tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) p3Cyan else Color.White.copy(alpha = 0.6f))
+                    Icon(if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, contentDescription = "Repeat", tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) palette.primary else Color.White.copy(alpha = 0.65f))
                 }
             }
 
             Spacer(Modifier.height(12.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                P3RShardPill("LYRICS", lyricsEnabled, p3Cyan, p3DeepNavy, Modifier.weight(1f), onLyricsClick)
-                P3RShardPill("EQ", false, p3Cyan, p3DeepNavy, Modifier.weight(1f), onOpenEq)
-                P3RShardPill("${state.playbackSpeed}X", false, p3Cyan, p3DeepNavy, Modifier.weight(1f), onOpenSpeed)
-                P3RShardPill("TIMER", state.sleepTimerRemainingSec != null, p3Cyan, p3DeepNavy, Modifier.weight(1f), onOpenSleep)
+                P3RShardPill("LYRICS", lyricsEnabled, palette.primary, Color.Black, subtleSlant, Modifier.weight(1f), onLyricsClick)
+                P3RShardPill("EQ", false, palette.secondary, Color.Black, subtleSlant, Modifier.weight(1f), onOpenEq)
+                P3RShardPill("${state.playbackSpeed}X", false, palette.secondary, Color.Black, subtleSlant, Modifier.weight(1f), onOpenSpeed)
+                P3RShardPill("TIMER", state.sleepTimerRemainingSec != null, palette.primary, Color.Black, subtleSlant, Modifier.weight(1f), onOpenSleep)
             }
 
             Spacer(Modifier.weight(0.25f))
@@ -1497,25 +1569,25 @@ private fun JapRnbNowPlayingLayout(
 private fun P3RShardPill(
     label: String,
     active: Boolean,
-    cyan: Color,
-    navy: Color,
+    accent: Color,
+    darkText: Color,
+    shape: androidx.compose.ui.graphics.Shape,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(topStart = 10.dp, bottomEnd = 10.dp),
-        color = if (active) cyan else Color.White.copy(alpha = 0.12f),
-        modifier = modifier
-            .height(34.dp)
-            .graphicsLayer { rotationZ = -2f }
+        shape = shape,
+        color = if (active) accent else Color.Black.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
+        modifier = modifier.height(34.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Black,
-                color = if (active) navy else Color.White
+                color = if (active) darkText else Color.White
             )
         }
     }

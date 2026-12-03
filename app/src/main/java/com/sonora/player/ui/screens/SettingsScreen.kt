@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sonora.player.R
 import com.sonora.player.ui.SonoraMainViewModel
+import com.sonora.player.ui.theme.AppColorScheme
 import com.sonora.player.ui.theme.ThemeMode
 import java.time.LocalDate
 
@@ -106,6 +107,18 @@ fun SettingsScreen(
                             selected = prefs.themeMode == mode,
                             onClick = { viewModel.setThemeMode(mode) },
                             label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("App color scheme", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppColorScheme.entries.forEach { scheme ->
+                        FilterChip(
+                            selected = prefs.appColorScheme == scheme,
+                            onClick = { viewModel.setAppColorScheme(scheme) },
+                            label = { Text(scheme.label) }
                         )
                     }
                 }

@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            SonoraTheme(themeMode = prefs.themeMode) {
+            SonoraTheme(themeMode = prefs.themeMode, appColorScheme = prefs.appColorScheme) {
                 if (!hasPermission) {
                     OnboardingScreen(
                         onPermissionGranted = {
