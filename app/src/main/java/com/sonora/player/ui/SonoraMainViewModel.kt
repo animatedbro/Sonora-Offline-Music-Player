@@ -448,6 +448,19 @@ class SonoraMainViewModel @Inject constructor(
     fun setKeepScreenOnNowPlaying(enabled: Boolean) { viewModelScope.launch { prefsRepo.setKeepScreenOnNowPlaying(enabled) } }
     fun setShakeToSkip(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShakeToSkip(enabled) } }
     fun setShowTrackDuration(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowTrackDuration(enabled) } }
+    fun setGaplessPlayback(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setGaplessPlayback(enabled)
+            playbackController.setGaplessPlayback(enabled)
+        }
+    }
+    fun setAutoResumeOnLaunch(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAutoResumeOnLaunch(enabled) } }
+    fun setSmartPreviousRestart(enabled: Boolean) { viewModelScope.launch { prefsRepo.setSmartPreviousRestart(enabled) } }
+    fun setReelsDoubleTapLike(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsDoubleTapLike(enabled) } }
+    fun setShowGenreTags(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowGenreTags(enabled) } }
+    fun setConfirmDestructiveActions(enabled: Boolean) { viewModelScope.launch { prefsRepo.setConfirmDestructiveActions(enabled) } }
+    fun setAutoBackupEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAutoBackupEnabled(enabled) } }
+    fun setPauseOnVolumeZero(enabled: Boolean) { viewModelScope.launch { prefsRepo.setPauseOnVolumeZero(enabled) } }
     fun setMinDurationSec(sec: Int) { viewModelScope.launch { prefsRepo.setMinDurationSec(sec) } }
     fun setReelsStartFromHighlight(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsStartFromHighlight(enabled) } }
     fun setCrossfadeSec(sec: Int) { viewModelScope.launch { prefsRepo.setCrossfadeSec(sec) } }

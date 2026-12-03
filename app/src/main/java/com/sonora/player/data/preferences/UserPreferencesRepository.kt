@@ -77,6 +77,14 @@ data class UserPreferences(
     val keepScreenOnNowPlaying: Boolean = false,
     val shakeToSkip: Boolean = false,
     val showTrackDuration: Boolean = true,
+    val gaplessPlayback: Boolean = true,
+    val autoResumeOnLaunch: Boolean = false,
+    val smartPreviousRestart: Boolean = true,
+    val reelsDoubleTapLike: Boolean = true,
+    val showGenreTags: Boolean = true,
+    val confirmDestructiveActions: Boolean = true,
+    val autoBackupEnabled: Boolean = true,
+    val pauseOnVolumeZero: Boolean = false,
     val songSortOption: String = "TITLE",
     val songFilterChip: String = "ALL",
     val songsGridView: Boolean = false,
@@ -113,6 +121,14 @@ class UserPreferencesRepository @Inject constructor(
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on_now_playing")
         val SHAKE_TO_SKIP = booleanPreferencesKey("shake_to_skip")
         val SHOW_TRACK_DURATION = booleanPreferencesKey("show_track_duration")
+        val GAPLESS_PLAYBACK = booleanPreferencesKey("gapless_playback")
+        val AUTO_RESUME = booleanPreferencesKey("auto_resume_on_launch")
+        val SMART_PREV = booleanPreferencesKey("smart_previous_restart")
+        val REELS_DOUBLE_TAP = booleanPreferencesKey("reels_double_tap_like")
+        val SHOW_GENRE_TAGS = booleanPreferencesKey("show_genre_tags")
+        val CONFIRM_DESTRUCTIVE = booleanPreferencesKey("confirm_destructive")
+        val AUTO_BACKUP = booleanPreferencesKey("auto_backup_enabled")
+        val PAUSE_VOL_ZERO = booleanPreferencesKey("pause_on_volume_zero")
         val SONG_SORT = stringPreferencesKey("song_sort_option")
         val SONG_FILTER = stringPreferencesKey("song_filter_chip")
         val SONGS_GRID = booleanPreferencesKey("songs_grid_view")
@@ -153,6 +169,14 @@ class UserPreferencesRepository @Inject constructor(
             keepScreenOnNowPlaying = prefs[Keys.KEEP_SCREEN_ON] ?: false,
             shakeToSkip = prefs[Keys.SHAKE_TO_SKIP] ?: false,
             showTrackDuration = prefs[Keys.SHOW_TRACK_DURATION] ?: true,
+            gaplessPlayback = prefs[Keys.GAPLESS_PLAYBACK] ?: true,
+            autoResumeOnLaunch = prefs[Keys.AUTO_RESUME] ?: false,
+            smartPreviousRestart = prefs[Keys.SMART_PREV] ?: true,
+            reelsDoubleTapLike = prefs[Keys.REELS_DOUBLE_TAP] ?: true,
+            showGenreTags = prefs[Keys.SHOW_GENRE_TAGS] ?: true,
+            confirmDestructiveActions = prefs[Keys.CONFIRM_DESTRUCTIVE] ?: true,
+            autoBackupEnabled = prefs[Keys.AUTO_BACKUP] ?: true,
+            pauseOnVolumeZero = prefs[Keys.PAUSE_VOL_ZERO] ?: false,
             songSortOption = prefs[Keys.SONG_SORT] ?: "TITLE",
             songFilterChip = prefs[Keys.SONG_FILTER] ?: "ALL",
             songsGridView = prefs[Keys.SONGS_GRID] ?: false,
@@ -243,6 +267,15 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setShowRowArtwork(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_ROW_ARTWORK] = enabled } }
     suspend fun setKeepScreenOnNowPlaying(enabled: Boolean) { context.dataStore.edit { it[Keys.KEEP_SCREEN_ON] = enabled } }
     suspend fun setShakeToSkip(enabled: Boolean) { context.dataStore.edit { it[Keys.SHAKE_TO_SKIP] = enabled } }
+    suspend fun setGaplessPlayback(enabled: Boolean) { context.dataStore.edit { it[Keys.GAPLESS_PLAYBACK] = enabled } }
+    suspend fun setAutoResumeOnLaunch(enabled: Boolean) { context.dataStore.edit { it[Keys.AUTO_RESUME] = enabled } }
+    suspend fun setSmartPreviousRestart(enabled: Boolean) { context.dataStore.edit { it[Keys.SMART_PREV] = enabled } }
+    suspend fun setReelsDoubleTapLike(enabled: Boolean) { context.dataStore.edit { it[Keys.REELS_DOUBLE_TAP] = enabled } }
+    suspend fun setShowGenreTags(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_GENRE_TAGS] = enabled } }
+    suspend fun setConfirmDestructiveActions(enabled: Boolean) { context.dataStore.edit { it[Keys.CONFIRM_DESTRUCTIVE] = enabled } }
+    suspend fun setAutoBackupEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.AUTO_BACKUP] = enabled } }
+    suspend fun setPauseOnVolumeZero(enabled: Boolean) { context.dataStore.edit { it[Keys.PAUSE_VOL_ZERO] = enabled } }
+
     suspend fun setShowTrackDuration(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_TRACK_DURATION] = enabled } }
 
     suspend fun setHoldToBrowseStyle(style: HoldToBrowseStyle) {

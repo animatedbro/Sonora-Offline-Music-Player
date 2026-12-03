@@ -736,42 +736,63 @@ fun ArtistDetailScreen(
     val playbackState by viewModel.playbackState.collectAsState()
     val artUri = songs.firstOrNull()?.albumArtUri
     val palette = rememberArtworkPalette(artUri)
-    val isRedesign = prefs.holdToBrowseStyle == HoldToBrowseStyle.REDESIGN
+    val style = prefs.holdToBrowseStyle
 
     val beamAnim = rememberInfiniteTransition(label = "artistBeams")
     val sway by beamAnim.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse),
         label = "artistSway"
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        palette.primary.copy(alpha = 0.36f),
-                        palette.secondary.copy(alpha = 0.22f),
-                        MaterialTheme.colorScheme.background
-                    )
-                )
-            )
-    ) {
-        if (isRedesign) {
-            // Sleek animated diagonal stage spotlight beams (distinct from Album orbs & Genre waves)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val shift = sway * 90f
-                val beam = Path().apply {
-                    moveTo(size.width * 0.1f + shift, 0f)
-                    lineTo(size.width * 0.55f + shift, 0f)
-                    lineTo(size.width * 0.9f - shift, size.height * 0.45f)
-                    lineTo(size.width * 0.2f - shift, size.height * 0.45f)
-                    close()
+    val bgBrush = when (style) {
+        HoldToBrowseStyle.NEON_WAVE -> Brush.verticalGradient(listOf(Color(0xFF19082E), Color(0xFF0A0518), Color(0xFF05030B)))
+        HoldToBrowseStyle.EDITORIAL_POSTER -> Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.background))
+        else -> Brush.verticalGradient(listOf(palette.primary.copy(alpha = 0.36f), palette.secondary.copy(alpha = 0.22f), MaterialTheme.colorScheme.background))
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(bgBrush)) {
+        when (style) {
+            HoldToBrowseStyle.NEON_WAVE -> {
+                // Animated Synthwave horizon grid
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val horizonY = size.height * 0.36f
+                    val gridOffset = sway * 28f
+                    for (i in 0..8) {
+                        val y = (horizonY * (i / 8f) + gridOffset) % horizonY
+                        drawLine(Color(0xFF00F0FF).copy(alpha = 0.28f), Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
+                    }
+                    for (i in 0..6) {
+                        val x = size.width * (i / 6f)
+                        drawLine(Color(0xFFFF2A85).copy(alpha = 0.24f), Offset(x, 0f), Offset(x, horizonY), strokeWidth = 2f)
+                    }
                 }
-                drawPath(beam, color = palette.secondary.copy(alpha = 0.14f))
             }
+            HoldToBrowseStyle.EDITORIAL_POSTER -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawLine(
+                        palette.primary.copy(alpha = 0.30f),
+                        Offset(20.dp.toPx(), 0f),
+                        Offset(20.dp.toPx(), size.height * (0.4f + sway * 0.2f)),
+                        strokeWidth = 3f
+                    )
+                }
+            }
+            HoldToBrowseStyle.REDESIGN -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val shift = sway * 110f
+                    val beam = Path().apply {
+                        moveTo(size.width * 0.1f + shift, 0f)
+                        lineTo(size.width * 0.55f + shift, 0f)
+                        lineTo(size.width * 0.9f - shift, size.height * 0.45f)
+                        lineTo(size.width * 0.2f - shift, size.height * 0.45f)
+                        close()
+                    }
+                    drawPath(beam, color = palette.secondary.copy(alpha = 0.16f))
+                }
+            }
+            HoldToBrowseStyle.DEFAULT -> Unit
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -785,63 +806,83 @@ fun ArtistDetailScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
 
-            Surface(
-                shape = RoundedCornerShape(if (isRedesign) 34.dp else 24.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                border = if (isRedesign) BorderStroke(1.5.dp, palette.secondary.copy(alpha = 0.5f)) else null,
-                tonalElevation = 6.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            when (style) {
+                HoldToBrowseStyle.NEON_WAVE -> {
                     Surface(
-                        shape = CircleShape,
-                        border = BorderStroke(2.5.dp, palette.primary),
-                        modifier = Modifier.size(if (isRedesign) 98.dp else 84.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF120824),
+                        border = BorderStroke(2.dp, Color(0xFF00F0FF)),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        ArtworkImage(
-                            artUri = artUri,
-                            contentDescription = artistName,
-                            modifier = Modifier.fillMaxSize(),
-                            cornerRadius = 50.dp
-                        )
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Surface(shape = CircleShape, color = palette.secondary.copy(alpha = 0.28f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("SPOTLIGHT ARTIST", style = MaterialTheme.typography.labelSmall)
+                        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ArtworkImage(artUri = artUri, contentDescription = artistName, modifier = Modifier.size(88.dp), cornerRadius = 8.dp)
+                            Spacer(Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("SYNTH // ARTIST", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF2A85))
+                                Text(artistName.uppercase(), style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("${songs.size} tracks", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF00F0FF))
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(artistName, style = MaterialTheme.typography.headlineLarge, fontFamily = FontFamily.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${songs.size} tracks in your library", style = MaterialTheme.typography.bodyMedium, color = palette.primary)
+                    }
+                }
+                HoldToBrowseStyle.EDITORIAL_POSTER -> {
+                    Surface(
+                        shape = RoundedCornerShape(2.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text("ARTIST MONOGRAPH", style = MaterialTheme.typography.labelSmall, color = palette.primary)
+                            Spacer(Modifier.height(6.dp))
+                            Text(artistName, style = MaterialTheme.typography.displayMedium, fontFamily = FontFamily.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("${songs.size} archival recordings", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                else -> {
+                    Surface(
+                        shape = RoundedCornerShape(if (style == HoldToBrowseStyle.REDESIGN) 34.dp else 22.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                        border = if (style == HoldToBrowseStyle.REDESIGN) BorderStroke(1.5.dp, palette.secondary.copy(alpha = 0.5f)) else null,
+                        tonalElevation = 6.dp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = CircleShape,
+                                border = BorderStroke(2.5.dp, palette.primary),
+                                modifier = Modifier.size(if (style == HoldToBrowseStyle.REDESIGN) 98.dp else 84.dp)
+                            ) {
+                                ArtworkImage(artUri = artUri, contentDescription = artistName, modifier = Modifier.fillMaxSize(), cornerRadius = 50.dp)
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Surface(shape = CircleShape, color = palette.secondary.copy(alpha = 0.28f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                        Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("SPOTLIGHT ARTIST", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(artistName, style = MaterialTheme.typography.headlineLarge, fontFamily = FontFamily.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("${songs.size} tracks in your library", style = MaterialTheme.typography.bodyMedium, color = palette.primary)
+                            }
+                        }
                     }
                 }
             }
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
                     onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs, 0, PlaybackSource.QUEUE) },
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = if (style == HoldToBrowseStyle.NEON_WAVE) Color(0xFF00F0FF) else palette.primary),
+                    modifier = Modifier.weight(1f).height(48.dp)
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black)
                     Spacer(Modifier.width(6.dp))
@@ -850,9 +891,7 @@ fun ArtistDetailScreen(
                 FilledTonalButton(
                     onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs.shuffled(), 0, PlaybackSource.QUEUE) },
                     shape = CircleShape,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
+                    modifier = Modifier.weight(1f).height(48.dp)
                 ) {
                     Icon(Icons.Rounded.Shuffle, contentDescription = null)
                     Spacer(Modifier.width(6.dp))

@@ -315,6 +315,9 @@ class PlaybackController @Inject constructor(
     fun setBandLevel(band: Int, levelMb: Short) = audioEffectsManager.setBandLevel(band, levelMb)
     fun applyPreset(index: Int) = audioEffectsManager.applyPreset(index)
     fun setReplayGain(enabled: Boolean) = audioEffectsManager.setReplayGainEnabled(enabled)
+    fun setGaplessPlayback(enabled: Boolean) {
+        mediaController?.pauseAtEndOfMediaItems = !enabled
+    }
 
     private fun SongEntity.toMediaItem(): MediaItem {
         val extras = Bundle().apply { putLong("durationMs", durationMs) }

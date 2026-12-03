@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -75,6 +76,7 @@ private enum class SettingsFolder(val title: String, val subtitle: String) {
     HUB("Settings", "Customize every detail"),
     PERSONALIZATION("Personalization", "Themes, player styles, progress bars & motion"),
     LIBRARY_PLAYBACK("Library & Playback", "Rescan, pack opening, crossfade & ReplayGain"),
+    QUALITY_OF_LIFE("Quality of Life", "10+ helpful everyday listening & UI conveniences"),
     CURATION_DATA("Curation & Data", "Hidden tracks, genre merges & local backups"),
     WRAPPED("Wrapped", "Preview & replay your annual music stories")
 }
@@ -176,6 +178,15 @@ fun SettingsScreen(
                                     icon = Icons.Rounded.LibraryMusic,
                                     accent = MaterialTheme.colorScheme.secondary,
                                     onClick = { currentFolder = SettingsFolder.LIBRARY_PLAYBACK }
+                                )
+                            }
+                            item {
+                                BubblyFolderCard(
+                                    title = SettingsFolder.QUALITY_OF_LIFE.title,
+                                    subtitle = SettingsFolder.QUALITY_OF_LIFE.subtitle,
+                                    icon = Icons.Rounded.Tune,
+                                    accent = MaterialTheme.colorScheme.primary,
+                                    onClick = { currentFolder = SettingsFolder.QUALITY_OF_LIFE }
                                 )
                             }
                             item {
@@ -378,11 +389,29 @@ fun SettingsScreen(
                                         valueRange = 0f..12f
                                     )
                                     SettingToggleRow(
+                                        title = "Gapless playback",
+                                        subtitle = "Play consecutive tracks seamlessly with zero silence",
+                                        checked = prefs.gaplessPlayback,
+                                        onCheckedChange = { viewModel.setGaplessPlayback(it) }
+                                    )
+                                    SettingToggleRow(
                                         title = "Volume normalization (ReplayGain)",
                                         subtitle = "Apply gentle loudness balancing",
                                         checked = prefs.replayGainEnabled,
                                         onCheckedChange = { viewModel.setReplayGain(it) }
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsFolder.QUALITY_OF_LIFE -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                BubblySettingCard {
                                     SettingToggleRow(
                                         title = "Keep screen on in Now Playing",
                                         subtitle = "Prevent display sleep while viewing lyrics or artwork",
@@ -394,6 +423,64 @@ fun SettingsScreen(
                                         subtitle = "Gently shake your phone to jump to the next song",
                                         checked = prefs.shakeToSkip,
                                         onCheckedChange = { viewModel.setShakeToSkip(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Resume playback on launch",
+                                        subtitle = "Automatically continue your last track when opening Sonora",
+                                        checked = prefs.autoResumeOnLaunch,
+                                        onCheckedChange = { viewModel.setAutoResumeOnLaunch(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Smart Previous button",
+                                        subtitle = "Restart current track if past 3 seconds before going back",
+                                        checked = prefs.smartPreviousRestart,
+                                        onCheckedChange = { viewModel.setSmartPreviousRestart(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Pause on volume zero",
+                                        subtitle = "Automatically pause when media volume is muted",
+                                        checked = prefs.pauseOnVolumeZero,
+                                        onCheckedChange = { viewModel.setPauseOnVolumeZero(it) }
+                                    )
+                                }
+                            }
+                            item {
+                                BubblySettingCard {
+                                    SettingToggleRow(
+                                        title = "Double-tap Reels to like",
+                                        subtitle = "Quick-heart tracks with a double tap in Reels",
+                                        checked = prefs.reelsDoubleTapLike,
+                                        onCheckedChange = { viewModel.setReelsDoubleTapLike(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Show album art in song lists",
+                                        subtitle = "Display cover thumbnails beside every track",
+                                        checked = prefs.showRowArtwork,
+                                        onCheckedChange = { viewModel.setShowRowArtwork(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Show track duration in lists",
+                                        subtitle = "Display song length under track titles",
+                                        checked = prefs.showTrackDuration,
+                                        onCheckedChange = { viewModel.setShowTrackDuration(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Show genre tags on cards",
+                                        subtitle = "Display genre labels across player & discovery cards",
+                                        checked = prefs.showGenreTags,
+                                        onCheckedChange = { viewModel.setShowGenreTags(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Confirm destructive actions",
+                                        subtitle = "Ask before clearing listening history or deleting playlists",
+                                        checked = prefs.confirmDestructiveActions,
+                                        onCheckedChange = { viewModel.setConfirmDestructiveActions(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Auto-backup to Documents/Sonora",
+                                        subtitle = "Mirror Wrapped, playlists, and play history locally",
+                                        checked = prefs.autoBackupEnabled,
+                                        onCheckedChange = { viewModel.setAutoBackupEnabled(it) }
                                     )
                                 }
                             }

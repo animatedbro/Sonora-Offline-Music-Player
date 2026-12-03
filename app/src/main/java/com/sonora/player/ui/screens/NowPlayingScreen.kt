@@ -619,6 +619,26 @@ private fun DefaultNowPlayingLayout(
     onTapToFullscreenLyrics: () -> Unit,
     onChangeLyricsSource: () -> Unit
 ) {
+    val defaultAnim = rememberInfiniteTransition(label = "defaultNpAnim")
+    val defaultDrift by defaultAnim.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Reverse),
+        label = "defaultDrift"
+    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                color = palette.primary.copy(alpha = 0.16f),
+                radius = size.width * (0.42f + defaultDrift * 0.08f),
+                center = Offset(size.width * (0.20f + defaultDrift * 0.25f), size.height * 0.25f)
+            )
+            drawCircle(
+                color = palette.secondary.copy(alpha = 0.14f),
+                radius = size.width * (0.36f + (1f - defaultDrift) * 0.08f),
+                center = Offset(size.width * (0.82f - defaultDrift * 0.22f), size.height * 0.68f)
+            )
+        }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -734,6 +754,7 @@ private fun DefaultNowPlayingLayout(
         }
         Spacer(Modifier.weight(0.4f))
     }
+    }
 }
 
 // ==============================================================================
@@ -768,11 +789,18 @@ private fun BubblyPopNowPlayingLayout(
     onChangeLyricsSource: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        // Playful pop-art background bubbles
+        // Animated playful pop-art background bubbles
+        val popAnim = rememberInfiniteTransition(label = "popMotion")
+        val popFloat by popAnim.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing), RepeatMode.Reverse),
+            label = "popFloat"
+        )
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(color = palette.primary.copy(alpha = 0.25f), radius = size.width * 0.52f, center = Offset(size.width * 0.15f, size.height * 0.18f))
-            drawCircle(color = palette.secondary.copy(alpha = 0.22f), radius = size.width * 0.45f, center = Offset(size.width * 0.88f, size.height * 0.42f))
-            drawCircle(color = palette.primary.copy(alpha = 0.18f), radius = size.width * 0.36f, center = Offset(size.width * 0.22f, size.height * 0.82f))
+            drawCircle(color = palette.primary.copy(alpha = 0.26f), radius = size.width * (0.48f + popFloat * 0.06f), center = Offset(size.width * (0.15f + popFloat * 0.10f), size.height * 0.18f))
+            drawCircle(color = palette.secondary.copy(alpha = 0.24f), radius = size.width * (0.42f + (1f - popFloat) * 0.06f), center = Offset(size.width * (0.88f - popFloat * 0.12f), size.height * 0.42f))
+            drawCircle(color = palette.primary.copy(alpha = 0.20f), radius = size.width * (0.32f + popFloat * 0.05f), center = Offset(size.width * 0.22f, size.height * (0.82f - popFloat * 0.08f)))
         }
 
         Column(
@@ -1026,12 +1054,19 @@ private fun ArtisticGalleryNowPlayingLayout(
                 )
             )
     ) {
-        // Subtle organic brushstroke / vinyl halo rings
+        val artAnim = rememberInfiniteTransition(label = "artMotion")
+        val artDrift by artAnim.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(4600, easing = LinearEasing), RepeatMode.Reverse),
+            label = "artDrift"
+        )
+        // Animated organic brushstroke / vinyl halo rings
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 color = palette.secondary.copy(alpha = 0.14f),
-                radius = size.width * 0.62f,
-                center = Offset(size.width * 0.72f, size.height * 0.42f)
+                radius = size.width * (0.58f + artDrift * 0.08f),
+                center = Offset(size.width * (0.72f - artDrift * 0.08f), size.height * 0.42f)
             )
             drawCircle(
                 color = palette.primary.copy(alpha = 0.10f),

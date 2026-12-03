@@ -255,7 +255,24 @@ fun GenreDetailScreen(
                 )
             )
     ) {
-        if (isRedesign) {
+        if (prefs.holdToBrowseStyle == HoldToBrowseStyle.NEON_WAVE) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val horizonY = size.height * 0.34f
+                val gridShift = (waveShift / 6.283f) * 32f
+                for (i in 0..8) {
+                    val y = (horizonY * (i / 8f) + gridShift) % horizonY
+                    drawLine(gradientColors[0].copy(alpha = 0.34f), Offset(0f, y), Offset(size.width, y), strokeWidth = 2.5f)
+                }
+                for (i in 0..6) {
+                    val x = size.width * (i / 6f)
+                    drawLine(gradientColors[1].copy(alpha = 0.26f), Offset(x, 0f), Offset(x, horizonY), strokeWidth = 2f)
+                }
+            }
+        } else if (prefs.holdToBrowseStyle == HoldToBrowseStyle.EDITORIAL_POSTER) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawLine(gradientColors[0].copy(alpha = 0.45f), Offset(0f, size.height * 0.12f), Offset(size.width, size.height * 0.12f), strokeWidth = 2f)
+            }
+        } else if (isRedesign) {
             // Sleek animated fluid gradient waves + glowing bokeh bubbles
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
