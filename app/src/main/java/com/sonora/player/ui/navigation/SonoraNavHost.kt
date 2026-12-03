@@ -276,8 +276,6 @@ fun SonoraAppScaffold(
                         onOpenPlaylist = { id -> navController.navigate(SonoraRoute.PlaylistDetail.create(id)) },
                         onOpenSmartPlaylist = { type -> navController.navigate(SonoraRoute.SmartPlaylist.create(type)) },
                         onOpenAlbum = { id -> navController.navigate(SonoraRoute.AlbumDetail.create(id)) },
-                        onOpenMiniWrapped = { navController.navigate(SonoraRoute.MiniWrapped.route) },
-                        onOpenIntroRoulette = { navController.navigate(SonoraRoute.IntroRoulette.route) },
                         onOpenArtist = { name -> navController.navigate(SonoraRoute.ArtistDetail.create(name)) }
                     )
                 }
@@ -293,8 +291,6 @@ fun SonoraAppScaffold(
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
                         onOpenAlbum = { id -> navController.navigate(SonoraRoute.AlbumDetail.create(id)) },
-                        onOpenMiniWrapped = { navController.navigate(SonoraRoute.MiniWrapped.route) },
-                        onOpenIntroRoulette = { navController.navigate(SonoraRoute.IntroRoulette.route) },
                         onOpenArtist = { name -> navController.navigate(SonoraRoute.ArtistDetail.create(name)) },
                         onOpenGenre = { name -> navController.navigate(SonoraRoute.GenreDetail.create(name)) },
                         onOpenPlaylist = { id -> navController.navigate(SonoraRoute.PlaylistDetail.create(id)) }
