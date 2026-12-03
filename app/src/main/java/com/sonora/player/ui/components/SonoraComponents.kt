@@ -469,17 +469,15 @@ fun MiniPlayerBar(
         }
 
         NowPlayingStyle.JAP_RNB -> {
-            // Persona 3 Reload inspired Midnight Blue + Electric Cyan slanted shard mini-player
-            val p3Cyan = Color(0xFF1EE3CF)
-            val p3Navy = Color(0xFF071A38)
+            // Persona 3 Reload inspired slanted mini-player using the song artwork's own color scheme
             Surface(
                 modifier = modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 6.dp)
                     .clickable(onClick = onOpenNowPlaying),
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 20.dp),
-                color = p3Navy,
-                border = BorderStroke(1.5.dp, p3Cyan)
+                color = palette.background.copy(alpha = 0.96f),
+                border = BorderStroke(1.5.dp, palette.primary)
             ) {
                 Column {
                     Row(
@@ -507,7 +505,7 @@ fun MiniPlayerBar(
                             Text(
                                 song.artistName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = p3Cyan,
+                                color = palette.secondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -518,14 +516,14 @@ fun MiniPlayerBar(
                                 onTogglePlayPause()
                             },
                             shape = RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp, topEnd = 2.dp, bottomStart = 2.dp),
-                            color = p3Cyan,
+                            color = palette.primary,
                             modifier = Modifier.size(width = 44.dp, height = 36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     contentDescription = stringResource(R.string.cd_play_pause),
-                                    tint = p3Navy
+                                    tint = Color.Black
                                 )
                             }
                         }
@@ -533,7 +531,7 @@ fun MiniPlayerBar(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSkipNext()
                         }) {
-                            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), tint = p3Cyan)
+                            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), tint = palette.primary)
                         }
                     }
                     LinearProgressIndicator(
@@ -541,8 +539,8 @@ fun MiniPlayerBar(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp),
-                        color = p3Cyan,
-                        trackColor = Color(0xFF0E2D5C)
+                        color = palette.primary,
+                        trackColor = palette.secondary.copy(alpha = 0.25f)
                     )
                 }
             }

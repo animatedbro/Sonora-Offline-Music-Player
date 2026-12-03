@@ -11,6 +11,7 @@ import com.sonora.player.data.local.entity.SongEntity
 import com.sonora.player.data.preferences.UserPreferences
 import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.HoldToBrowseStyle
 import com.sonora.player.data.preferences.NowPlayingStyle
 import com.sonora.player.data.preferences.ProgressBarStyle
 import com.sonora.player.data.preferences.UserPreferencesRepository
@@ -407,6 +408,7 @@ class SonoraMainViewModel @Inject constructor(
     fun setArtworkMotionStyle(style: ArtworkMotionStyle) { viewModelScope.launch { prefsRepo.setArtworkMotionStyle(style) } }
     fun setHapticsEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setHapticsEnabled(enabled) } }
     fun setCompactSongRows(enabled: Boolean) { viewModelScope.launch { prefsRepo.setCompactSongRows(enabled) } }
+    fun setHoldToBrowseStyle(style: HoldToBrowseStyle) { viewModelScope.launch { prefsRepo.setHoldToBrowseStyle(style) } }
     fun setMinDurationSec(sec: Int) { viewModelScope.launch { prefsRepo.setMinDurationSec(sec) } }
     fun setReelsStartFromHighlight(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsStartFromHighlight(enabled) } }
     fun setCrossfadeSec(sec: Int) { viewModelScope.launch { prefsRepo.setCrossfadeSec(sec) } }

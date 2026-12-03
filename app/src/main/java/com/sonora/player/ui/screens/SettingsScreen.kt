@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FilterChip
 import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
+import com.sonora.player.data.preferences.HoldToBrowseStyle
 import com.sonora.player.data.preferences.NowPlayingStyle
 import com.sonora.player.data.preferences.ProgressBarStyle
 import androidx.compose.material.icons.Icons
@@ -119,6 +120,17 @@ fun SettingsScreen(
                             selected = prefs.appColorScheme == scheme,
                             onClick = { viewModel.setAppColorScheme(scheme) },
                             label = { Text(scheme.label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Hold to browse redesign", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HoldToBrowseStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = prefs.holdToBrowseStyle == style,
+                            onClick = { viewModel.setHoldToBrowseStyle(style) },
+                            label = { Text(style.label) }
                         )
                     }
                 }

@@ -42,6 +42,11 @@ enum class NowPlayingStyle(val label: String) {
     JAP_RNB("Jap R&B")
 }
 
+enum class HoldToBrowseStyle(val label: String) {
+    DEFAULT("Default"),
+    REDESIGN("Bubbly Redesign")
+}
+
 enum class ArtworkMotionStyle(val label: String) {
     BREATHING("Breathing"),
     SLOW_SPIN("Spinning"),
@@ -63,6 +68,7 @@ data class UserPreferences(
     val artworkMotionStyle: ArtworkMotionStyle = ArtworkMotionStyle.BREATHING,
     val hapticsEnabled: Boolean = true,
     val compactSongRows: Boolean = false,
+    val holdToBrowseStyle: HoldToBrowseStyle = HoldToBrowseStyle.REDESIGN,
     val songSortOption: String = "TITLE",
     val songFilterChip: String = "ALL",
     val songsGridView: Boolean = false,
@@ -93,6 +99,7 @@ class UserPreferencesRepository @Inject constructor(
         val ARTWORK_MOTION = stringPreferencesKey("artwork_motion_style")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val COMPACT_ROWS = booleanPreferencesKey("compact_song_rows")
+        val HOLD_TO_BROWSE = stringPreferencesKey("hold_to_browse_style")
         val SONG_SORT = stringPreferencesKey("song_sort_option")
         val SONG_FILTER = stringPreferencesKey("song_filter_chip")
         val SONGS_GRID = booleanPreferencesKey("songs_grid_view")
@@ -125,6 +132,8 @@ class UserPreferencesRepository @Inject constructor(
                 ?: ArtworkMotionStyle.BREATHING,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             compactSongRows = prefs[Keys.COMPACT_ROWS] ?: false,
+            holdToBrowseStyle = prefs[Keys.HOLD_TO_BROWSE]?.let { runCatching { HoldToBrowseStyle.valueOf(it) }.getOrNull() }
+                ?: HoldToBrowseStyle.REDESIGN,
             songSortOption = prefs[Keys.SONG_SORT] ?: "TITLE",
             songFilterChip = prefs[Keys.SONG_FILTER] ?: "ALL",
             songsGridView = prefs[Keys.SONGS_GRID] ?: false,
@@ -209,6 +218,10 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setSongsGridView(isGrid: Boolean) {
         context.dataStore.edit { it[Keys.SONGS_GRID] = isGrid }
+    }
+
+    suspend fun setHoldToBrowseStyle(style: HoldToBrowseStyle) {
+        context.dataStore.edit { it[Keys.HOLD_TO_BROWSE] = style.name }
     }
 
     suspend fun setCompactSongRows(enabled: Boolean) {

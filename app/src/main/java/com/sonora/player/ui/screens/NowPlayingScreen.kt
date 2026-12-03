@@ -1402,9 +1402,7 @@ private fun JapRnbNowPlayingLayout(
 
                 AnimatedContent(
                     targetState = Triple(song.id, lyricsEnabled && parsedLyrics.isNotEmpty(), song.albumArtUri),
-                    modifier = Modifier
-                        .fillMaxSize(0.84f)
-                        .scale(artScale),
+                    modifier = Modifier.fillMaxSize(0.84f),
                     label = "artOrLyricsP3R"
                 ) { (_, showLyricsInPlace, art) ->
                     if (showLyricsInPlace) {

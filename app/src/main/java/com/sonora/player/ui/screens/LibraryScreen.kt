@@ -55,7 +55,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.font.FontFamily
+import com.sonora.player.data.preferences.HoldToBrowseStyle
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -326,6 +338,7 @@ fun AlbumDetailScreen(
     albumId: Long,
     onBack: () -> Unit
 ) {
+    val prefs by viewModel.preferences.collectAsState()
     val albums by viewModel.albums.collectAsState()
     val album = albums.firstOrNull { it.id == albumId }
     val songs by viewModel.observeSongsByAlbum(albumId).collectAsState(initial = emptyList())
@@ -333,132 +346,174 @@ fun AlbumDetailScreen(
     val playbackState by viewModel.playbackState.collectAsState()
     val artUri = album?.artUri ?: songs.firstOrNull()?.albumArtUri
     val palette = rememberArtworkPalette(artUri)
+    val isRedesign = prefs.holdToBrowseStyle == HoldToBrowseStyle.REDESIGN
 
-    Column(
+    val orbAnim = rememberInfiniteTransition(label = "albumOrbs")
+    val drift by orbAnim.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Reverse),
+        label = "albumDrift"
+    )
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        palette.primary.copy(alpha = 0.42f),
-                        palette.secondary.copy(alpha = 0.22f),
+                        palette.primary.copy(alpha = 0.44f),
+                        palette.secondary.copy(alpha = 0.24f),
                         MaterialTheme.colorScheme.background
                     )
                 )
             )
     ) {
-        TopAppBar(
-            title = { Text(album?.title ?: "Album", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-        )
+        if (isRedesign) {
+            // Subtle floating glowing bokeh orbs in the album's own color scheme
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = palette.primary.copy(alpha = 0.22f),
+                    radius = size.width * 0.40f,
+                    center = Offset(size.width * (0.20f + drift * 0.12f), size.height * 0.18f)
+                )
+                drawCircle(
+                    color = palette.secondary.copy(alpha = 0.20f),
+                    radius = size.width * 0.34f,
+                    center = Offset(size.width * (0.85f - drift * 0.10f), size.height * 0.36f)
+                )
+            }
+        }
 
-        Surface(
-            shape = RoundedCornerShape(30.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-            tonalElevation = 6.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = { Text(album?.title ?: "Album", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            )
+
+            if (isRedesign) {
+                // Bubbly Vinyl-Sleeve Bubble Hero
+                Surface(
+                    shape = RoundedCornerShape(34.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                    border = BorderStroke(1.5.dp, palette.primary.copy(alpha = 0.45f)),
+                    tonalElevation = 8.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(palette.primary.copy(alpha = 0.28f), palette.secondary.copy(alpha = 0.18f))
+                                )
+                            )
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        ArtworkImage(
+                            artUri = artUri,
+                            contentDescription = album?.title ?: "Album",
+                            modifier = Modifier.size(138.dp),
+                            cornerRadius = 28.dp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            album?.title ?: songs.firstOrNull()?.albumName ?: "Album",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontFamily = FontFamily.Serif,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            album?.artistName ?: songs.firstOrNull()?.artistName ?: "",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.primary
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(shape = CircleShape, color = palette.primary.copy(alpha = 0.24f)) {
+                                Text("${songs.size} tracks", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                            }
+                            if ((album?.year ?: 0) > 0) {
+                                Surface(shape = CircleShape, color = palette.secondary.copy(alpha = 0.24f)) {
+                                    Text("${album?.year}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ArtworkImage(artUri = artUri, contentDescription = album?.title ?: "Album", modifier = Modifier.size(92.dp), cornerRadius = 18.dp)
+                        Spacer(Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(album?.title ?: "Album", style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(album?.artistName ?: "", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${songs.size} tracks", style = MaterialTheme.typography.bodyMedium, color = palette.primary)
+                        }
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                palette.primary.copy(alpha = 0.28f),
-                                palette.secondary.copy(alpha = 0.18f)
-                            )
-                        )
-                    )
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ArtworkImage(
-                    artUri = artUri,
-                    contentDescription = album?.title ?: "Album",
-                    modifier = Modifier.size(102.dp),
-                    cornerRadius = 24.dp
-                )
-                Spacer(Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = palette.primary.copy(alpha = 0.28f)
-                    ) {
-                        Text(
-                            text = "ALBUM",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        album?.title ?: songs.firstOrNull()?.albumName ?: "Album",
-                        style = MaterialTheme.typography.headlineMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        album?.artistName ?: songs.firstOrNull()?.artistName ?: "",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    val yearText = if ((album?.year ?: 0) > 0) " · ${album?.year}" else ""
-                    Text("${songs.size} tracks$yearText", style = MaterialTheme.typography.bodyMedium, color = palette.primary)
+                Button(
+                    onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs, 0, PlaybackSource.QUEUE) },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Play Album", color = Color.Black)
+                }
+                FilledTonalButton(
+                    onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs.shuffled(), 0, PlaybackSource.QUEUE) },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Icon(Icons.Rounded.Shuffle, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Shuffle")
                 }
             }
-        }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Button(
-                onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs, 0, PlaybackSource.QUEUE) },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black)
-                Spacer(Modifier.width(6.dp))
-                Text("Play Album", color = Color.Black)
-            }
-            FilledTonalButton(
-                onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs.shuffled(), 0, PlaybackSource.QUEUE) },
-                shape = CircleShape,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-            ) {
-                Icon(Icons.Rounded.Shuffle, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Shuffle")
-            }
-        }
-
-        LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
-            itemsIndexed(songs, key = { _, s -> s.id }) { idx, song ->
-                SongRowItem(
-                    song = song,
-                    isPlayingCurrent = playbackState.currentSong?.id == song.id,
-                    isLiked = song.id in likedIds,
-                    onClick = { viewModel.playbackController.playSongs(songs, idx, PlaybackSource.QUEUE) },
-                    onToggleLike = { viewModel.toggleLike(song.id) },
-                    onPlayNext = { viewModel.playbackController.playNextInQueue(song) },
-                    onAddToQueue = { viewModel.playbackController.addToQueue(song) },
-                    onAddToPlaylist = {},
-                    onHideSong = { viewModel.hideSong(song.id) }
-                )
+            LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+                itemsIndexed(songs, key = { _, s -> s.id }) { idx, song ->
+                    SongRowItem(
+                        song = song,
+                        isPlayingCurrent = playbackState.currentSong?.id == song.id,
+                        isLiked = song.id in likedIds,
+                        onClick = { viewModel.playbackController.playSongs(songs, idx, PlaybackSource.QUEUE) },
+                        onToggleLike = { viewModel.toggleLike(song.id) },
+                        onPlayNext = { viewModel.playbackController.playNextInQueue(song) },
+                        onAddToQueue = { viewModel.playbackController.addToQueue(song) },
+                        onAddToPlaylist = {},
+                        onHideSong = { viewModel.hideSong(song.id) }
+                    )
+                }
             }
         }
     }
@@ -471,128 +526,150 @@ fun ArtistDetailScreen(
     artistName: String,
     onBack: () -> Unit
 ) {
+    val prefs by viewModel.preferences.collectAsState()
     val songs by viewModel.observeSongsByArtist(artistName).collectAsState(initial = emptyList())
     val likedIds by viewModel.likedSongIds.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
     val artUri = songs.firstOrNull()?.albumArtUri
     val palette = rememberArtworkPalette(artUri)
+    val isRedesign = prefs.holdToBrowseStyle == HoldToBrowseStyle.REDESIGN
 
-    Column(
+    val beamAnim = rememberInfiniteTransition(label = "artistBeams")
+    val sway by beamAnim.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Reverse),
+        label = "artistSway"
+    )
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        palette.primary.copy(alpha = 0.40f),
+                        palette.primary.copy(alpha = 0.36f),
                         palette.secondary.copy(alpha = 0.22f),
                         MaterialTheme.colorScheme.background
                     )
                 )
             )
     ) {
-        TopAppBar(
-            title = { Text(artistName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+        if (isRedesign) {
+            // Sleek animated diagonal stage spotlight beams (distinct from Album orbs & Genre waves)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val shift = sway * 90f
+                val beam = Path().apply {
+                    moveTo(size.width * 0.1f + shift, 0f)
+                    lineTo(size.width * 0.55f + shift, 0f)
+                    lineTo(size.width * 0.9f - shift, size.height * 0.45f)
+                    lineTo(size.width * 0.2f - shift, size.height * 0.45f)
+                    close()
                 }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-        )
+                drawPath(beam, color = palette.secondary.copy(alpha = 0.14f))
+            }
+        }
 
-        Surface(
-            shape = RoundedCornerShape(30.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-            tonalElevation = 6.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Row(
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = { Text(artistName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            )
+
+            Surface(
+                shape = RoundedCornerShape(if (isRedesign) 34.dp else 24.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                border = if (isRedesign) BorderStroke(1.5.dp, palette.secondary.copy(alpha = 0.5f)) else null,
+                tonalElevation = 6.dp,
                 modifier = Modifier
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                palette.primary.copy(alpha = 0.28f),
-                                palette.secondary.copy(alpha = 0.18f)
-                            )
-                        )
-                    )
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                ArtworkImage(
-                    artUri = artUri,
-                    contentDescription = artistName,
-                    modifier = Modifier.size(90.dp),
-                    cornerRadius = 45.dp
-                )
-                Spacer(Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         shape = CircleShape,
-                        color = palette.primary.copy(alpha = 0.28f)
+                        border = BorderStroke(2.5.dp, palette.primary),
+                        modifier = Modifier.size(if (isRedesign) 98.dp else 84.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("ARTIST", style = MaterialTheme.typography.labelSmall)
-                        }
+                        ArtworkImage(
+                            artUri = artUri,
+                            contentDescription = artistName,
+                            modifier = Modifier.fillMaxSize(),
+                            cornerRadius = 50.dp
+                        )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(artistName, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${songs.size} songs in your library", style = MaterialTheme.typography.bodyMedium, color = palette.primary)
+                    Spacer(Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Surface(shape = CircleShape, color = palette.secondary.copy(alpha = 0.28f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("SPOTLIGHT ARTIST", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(artistName, style = MaterialTheme.typography.headlineLarge, fontFamily = FontFamily.Serif, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${songs.size} tracks in your library", style = MaterialTheme.typography.bodyMedium, color = palette.primary)
+                    }
                 }
             }
-        }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Button(
-                onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs, 0, PlaybackSource.QUEUE) },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black)
-                Spacer(Modifier.width(6.dp))
-                Text("Play All", color = Color.Black)
+                Button(
+                    onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs, 0, PlaybackSource.QUEUE) },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.Black)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Play All", color = Color.Black)
+                }
+                FilledTonalButton(
+                    onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs.shuffled(), 0, PlaybackSource.QUEUE) },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Icon(Icons.Rounded.Shuffle, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Shuffle")
+                }
             }
-            FilledTonalButton(
-                onClick = { if (songs.isNotEmpty()) viewModel.playbackController.playSongs(songs.shuffled(), 0, PlaybackSource.QUEUE) },
-                shape = CircleShape,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-            ) {
-                Icon(Icons.Rounded.Shuffle, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Shuffle")
-            }
-        }
 
-        LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
-            itemsIndexed(songs, key = { _, s -> s.id }) { idx, song ->
-                SongRowItem(
-                    song = song,
-                    isPlayingCurrent = playbackState.currentSong?.id == song.id,
-                    isLiked = song.id in likedIds,
-                    onClick = { viewModel.playbackController.playSongs(songs, idx, PlaybackSource.QUEUE) },
-                    onToggleLike = { viewModel.toggleLike(song.id) },
-                    onPlayNext = { viewModel.playbackController.playNextInQueue(song) },
-                    onAddToQueue = { viewModel.playbackController.addToQueue(song) },
-                    onAddToPlaylist = {},
-                    onHideSong = { viewModel.hideSong(song.id) }
-                )
+            LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+                itemsIndexed(songs, key = { _, s -> s.id }) { idx, song ->
+                    SongRowItem(
+                        song = song,
+                        isPlayingCurrent = playbackState.currentSong?.id == song.id,
+                        isLiked = song.id in likedIds,
+                        onClick = { viewModel.playbackController.playSongs(songs, idx, PlaybackSource.QUEUE) },
+                        onToggleLike = { viewModel.toggleLike(song.id) },
+                        onPlayNext = { viewModel.playbackController.playNextInQueue(song) },
+                        onAddToQueue = { viewModel.playbackController.addToQueue(song) },
+                        onAddToPlaylist = {},
+                        onHideSong = { viewModel.hideSong(song.id) }
+                    )
+                }
             }
         }
     }
