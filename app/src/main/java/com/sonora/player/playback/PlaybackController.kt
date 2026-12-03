@@ -83,8 +83,7 @@ class PlaybackController @Inject constructor(
     private fun attachListener(controller: MediaController) {
         controller.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
-        _state.update { it.copy(isPlaying = isPlaying) }
+                _state.update { it.copy(isPlaying = isPlaying) }
                 val s = _state.value.currentSong
                 SonoraWidgetUpdater.updateAll(context, s?.title ?: "Sonora", s?.artistName ?: "Offline Library", isPlaying)
             }
@@ -94,13 +93,11 @@ class PlaybackController @Inject constructor(
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-                SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
-        _state.update { it.copy(shuffleEnabled = shuffleModeEnabled) }
+                _state.update { it.copy(shuffleEnabled = shuffleModeEnabled) }
             }
 
             override fun onRepeatModeChanged(repeatMode: Int) {
-                SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
-        _state.update { it.copy(repeatMode = repeatMode) }
+                _state.update { it.copy(repeatMode = repeatMode) }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -157,8 +154,7 @@ class PlaybackController @Inject constructor(
             while (true) {
                 val c = mediaController
                 if (c != null && c.isPlaying) {
-                    SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
-        _state.update {
+                    _state.update {
                         it.copy(
                             positionMs = c.currentPosition.coerceAtLeast(0L),
                             durationMs = it.currentSong?.durationMs ?: c.duration.coerceAtLeast(0L)
@@ -226,7 +222,6 @@ class PlaybackController @Inject constructor(
 
     fun seekTo(positionMs: Long) {
         mediaController?.seekTo(positionMs.coerceAtLeast(0L))
-        SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
         _state.update { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
     }
 
@@ -250,7 +245,6 @@ class PlaybackController @Inject constructor(
 
     fun setPlaybackSpeed(speed: Float) {
         mediaController?.setPlaybackSpeed(speed)
-        SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
         _state.update { it.copy(playbackSpeed = speed) }
     }
 
@@ -301,20 +295,17 @@ class PlaybackController @Inject constructor(
     fun setSleepTimer(minutes: Int?) {
         sleepTimerJob?.cancel()
         if (minutes == null || minutes <= 0) {
-            SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
-        _state.update { it.copy(sleepTimerRemainingSec = null) }
+            _state.update { it.copy(sleepTimerRemainingSec = null) }
             return
         }
         sleepTimerJob = scope.launch {
             var remaining = minutes * 60
             while (remaining > 0) {
-                SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
-        _state.update { it.copy(sleepTimerRemainingSec = remaining) }
+                _state.update { it.copy(sleepTimerRemainingSec = remaining) }
                 delay(1000L)
                 remaining--
             }
-            SonoraWidgetUpdater.updateAll(context, song?.title ?: "Sonora", song?.artistName ?: "Offline Library", controller.isPlaying)
-        _state.update { it.copy(sleepTimerRemainingSec = null) }
+            _state.update { it.copy(sleepTimerRemainingSec = null) }
             mediaController?.pause()
         }
     }
