@@ -69,7 +69,7 @@ import com.sonora.player.ui.components.EmptyStateView
 import com.sonora.player.ui.components.LoadingSkeletonList
 import java.time.LocalTime
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: SonoraMainViewModel,
