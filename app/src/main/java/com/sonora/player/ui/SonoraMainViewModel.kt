@@ -292,16 +292,30 @@ class SonoraMainViewModel @Inject constructor(
         }
     }
 
+    fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) {
+        viewModelScope.launch {
+            playlistRepository.addSongsToPlaylist(playlistId, songIds)
+            _statusMessage.value = "Added ${songIds.size} songs to playlist"
+        }
+    }
+
     fun updatePlaylistCustomization(
         playlistId: Long,
         name: String,
         description: String,
         coverArtUri: String?,
         gradientIndex: Int,
-        useCollageCover: Boolean
+        useCollageCover: Boolean,
+        headerStyle: String = "BUBBLY_HERO",
+        browseStyle: String = "BUBBLY_CARDS",
+        iconStyle: String = "COLLAGE_4",
+        motionStyle: String = "BOKEH_DRIFT"
     ) {
         viewModelScope.launch {
-            playlistRepository.updatePlaylistCustomization(playlistId, name, description, coverArtUri, gradientIndex, useCollageCover)
+            playlistRepository.updatePlaylistCustomization(
+                playlistId, name, description, coverArtUri, gradientIndex, useCollageCover,
+                headerStyle, browseStyle, iconStyle, motionStyle
+            )
         }
     }
 

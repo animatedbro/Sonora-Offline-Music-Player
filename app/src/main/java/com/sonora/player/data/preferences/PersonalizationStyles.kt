@@ -89,3 +89,36 @@ enum class IconographyStyle(val label: String) {
     TWO_TONE_DUOTONE("Two-Tone Duotone"),
     MINIMAL_TEXT_ONLY("Minimal Text-Only")
 }
+
+
+enum class PlaylistHeaderStyle(val label: String) {
+    BUBBLY_HERO("Bubbly Hero"),
+    VINYL_STAGE("Vinyl Stage"),
+    NEON_CYBER("Neon Cyber"),
+    MAGAZINE_POSTER("Magazine Poster"),
+    CALLING_CARD("Showtime Card")
+}
+
+enum class PlaylistBrowseStyle(val label: String) {
+    BUBBLY_CARDS("Bubbly Cards"),
+    COMPACT_MINIMAL("Compact Minimal"),
+    GRID_GALLERY("Artwork Grid"),
+    ZINE_NUMBERED("Zine Index"),
+    ARCADE_STRIP("Arcade Bars")
+}
+
+enum class PlaylistIconStyle(val label: String) {
+    COLLAGE_4("4-Art Collage"),
+    VINYL_DISC("Vinyl Disc"),
+    NEON_MONOGRAM("Monogram Badge"),
+    HEART_SPARKLE("Sparkle Emblem"),
+    CUSTOM_PHOTO("Custom Photo")
+}
+
+enum class PlaylistMotionStyle(val label: String) {
+    BOKEH_DRIFT("Bokeh Drift"),
+    FLUID_WAVES("Fluid Waves"),
+    STARBURST_SPIN("Starburst Rays"),
+    SYNTH_GRID("Synth Grid"),
+    CALM_MATTE("Calm Matte")
+}

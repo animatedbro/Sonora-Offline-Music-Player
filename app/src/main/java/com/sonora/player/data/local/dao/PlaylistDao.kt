@@ -28,7 +28,7 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET name = :newName, updatedAt = :updatedAt WHERE id = :playlistId")
     suspend fun renamePlaylist(playlistId: Long, newName: String, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("UPDATE playlists SET name = :name, description = :description, coverArtUri = :coverArtUri, gradientIndex = :gradientIndex, useCollageCover = :useCollageCover, updatedAt = :updatedAt WHERE id = :playlistId")
+    @Query("UPDATE playlists SET name = :name, description = :description, coverArtUri = :coverArtUri, gradientIndex = :gradientIndex, useCollageCover = :useCollageCover, headerStyle = :headerStyle, browseStyle = :browseStyle, iconStyle = :iconStyle, motionStyle = :motionStyle, updatedAt = :updatedAt WHERE id = :playlistId")
     suspend fun updatePlaylistCustomization(
         playlistId: Long,
         name: String,
@@ -36,6 +36,10 @@ interface PlaylistDao {
         coverArtUri: String?,
         gradientIndex: Int,
         useCollageCover: Boolean,
+        headerStyle: String,
+        browseStyle: String,
+        iconStyle: String,
+        motionStyle: String,
         updatedAt: Long = System.currentTimeMillis()
     )
 

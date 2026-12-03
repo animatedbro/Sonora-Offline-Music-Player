@@ -60,13 +60,25 @@ class PlaylistRepository @Inject constructor(
         )
     )
 
+    suspend fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) {
+        var nextPos = playlistDao.getNextPosition(playlistId)
+        val refs = songIds.map { sId ->
+            PlaylistSongCrossRef(playlistId = playlistId, songId = sId, position = nextPos++)
+        }
+        if (refs.isNotEmpty()) playlistDao.upsertPlaylistSongs(refs)
+    }
+
     suspend fun updatePlaylistCustomization(
         playlistId: Long,
         name: String,
         description: String,
         coverArtUri: String?,
         gradientIndex: Int,
-        useCollageCover: Boolean
+        useCollageCover: Boolean,
+        headerStyle: String = "BUBBLY_HERO",
+        browseStyle: String = "BUBBLY_CARDS",
+        iconStyle: String = "COLLAGE_4",
+        motionStyle: String = "BOKEH_DRIFT"
     ) {
         playlistDao.updatePlaylistCustomization(
             playlistId = playlistId,
@@ -74,7 +86,11 @@ class PlaylistRepository @Inject constructor(
             description = description.trim(),
             coverArtUri = coverArtUri,
             gradientIndex = gradientIndex,
-            useCollageCover = useCollageCover
+            useCollageCover = useCollageCover,
+            headerStyle = headerStyle,
+            browseStyle = browseStyle,
+            iconStyle = iconStyle,
+            motionStyle = motionStyle
         )
     }
 

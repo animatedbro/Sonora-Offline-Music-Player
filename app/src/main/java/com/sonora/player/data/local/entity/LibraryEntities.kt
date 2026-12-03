@@ -51,6 +51,10 @@ data class PlaylistEntity(
     val coverArtUri: String? = null,
     val gradientIndex: Int = 0,
     val useCollageCover: Boolean = true,
+    val headerStyle: String = "BUBBLY_HERO",
+    val browseStyle: String = "BUBBLY_CARDS",
+    val iconStyle: String = "COLLAGE_4",
+    val motionStyle: String = "BOKEH_DRIFT",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
