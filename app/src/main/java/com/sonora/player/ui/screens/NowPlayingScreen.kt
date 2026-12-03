@@ -131,7 +131,7 @@ fun NowPlayingScreen(
     onDismiss: () -> Unit
 ) {
     val state by viewModel.playbackState.collectAsState()
-    val prefs by viewModel.preferences.collectAsState()
+    val prefs by viewModel.effectivePreferences.collectAsState()
     val likedIds by viewModel.likedSongIds.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val song = state.currentSong

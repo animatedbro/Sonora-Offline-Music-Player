@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
         val initialWrappedYear = intent?.getIntExtra("open_wrapped_year", -1)?.takeIf { it > 0 }
 
         setContent {
-            val prefs by viewModel.preferences.collectAsState()
+            val prefs by viewModel.effectivePreferences.collectAsState()
             var hasPermission by remember { mutableStateOf(checkAudioPermission()) }
 
             LaunchedEffect(hasPermission) {
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            SonoraTheme(themeMode = prefs.themeMode, appColorScheme = prefs.appColorScheme, appFontStyle = prefs.appFontStyle) {
+            SonoraTheme(themeMode = prefs.themeMode, appColorScheme = prefs.appColorScheme, appFontStyle = prefs.appFontStyle, appSkin = prefs.appSkin) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

@@ -135,7 +135,7 @@ fun SonoraAppScaffold(
     val navBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStack?.destination?.route
     val playbackState by viewModel.playbackState.collectAsState()
-    val prefs by viewModel.preferences.collectAsState()
+    val prefs by viewModel.effectivePreferences.collectAsState()
     val dailyPack by viewModel.dailyPack.collectAsState()
     val todayKey = LocalDate.now().toString()
 

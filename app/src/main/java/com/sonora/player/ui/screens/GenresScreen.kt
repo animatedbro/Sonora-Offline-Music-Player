@@ -222,7 +222,7 @@ fun GenreDetailScreen(
     genreName: String,
     onBack: () -> Unit
 ) {
-    val prefs by viewModel.preferences.collectAsState()
+    val prefs by viewModel.effectivePreferences.collectAsState()
     val songs by viewModel.observeSongsByGenre(genreName).collectAsState(initial = emptyList())
     val likedIds by viewModel.likedSongIds.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()

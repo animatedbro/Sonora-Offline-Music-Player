@@ -13,6 +13,7 @@ import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
 import com.sonora.player.data.preferences.HoldToBrowseStyle
 import com.sonora.player.data.preferences.NowPlayingStyle
+import com.sonora.player.data.preferences.AppSkin
 import com.sonora.player.data.preferences.BackgroundAtmosphere
 import com.sonora.player.data.preferences.BottomNavStyle
 import com.sonora.player.data.preferences.GridCardFrameStyle
@@ -25,6 +26,7 @@ import com.sonora.player.data.preferences.ScreenTransitionStyle
 import com.sonora.player.data.preferences.SongRowStyle
 import com.sonora.player.data.preferences.VisualizerStyle
 import com.sonora.player.data.preferences.UserPreferencesRepository
+import com.sonora.player.data.preferences.effective
 import com.sonora.player.data.repository.BackupRepository
 import com.sonora.player.data.repository.DailyFiveItem
 import com.sonora.player.data.local.entity.SongLyricsEntity
@@ -490,6 +492,7 @@ class SonoraMainViewModel @Inject constructor(
     fun setShowMoodPillsOnHome(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowMoodPillsOnHome(enabled) } }
     fun setMiniWrappedEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setMiniWrappedEnabled(enabled) } }
     fun setIntroRouletteEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setIntroRouletteEnabled(enabled) } }
+    fun setAppSkin(skin: AppSkin) { viewModelScope.launch { prefsRepo.setAppSkin(skin) } }
     fun setBottomNavStyle(v: BottomNavStyle) { viewModelScope.launch { prefsRepo.setBottomNavStyle(v) } }
     fun setSongRowStyle(v: SongRowStyle) { viewModelScope.launch { prefsRepo.setSongRowStyle(v) } }
     fun setBackgroundAtmosphere(v: BackgroundAtmosphere) { viewModelScope.launch { prefsRepo.setBackgroundAtmosphere(v) } }

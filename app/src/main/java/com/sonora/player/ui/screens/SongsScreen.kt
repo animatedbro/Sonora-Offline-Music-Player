@@ -104,7 +104,7 @@ fun SongsScreen(
     val playlists by viewModel.playlists.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
 
-    val prefs by viewModel.preferences.collectAsState()
+    val prefs by viewModel.effectivePreferences.collectAsState()
     val sortOption = runCatching { SongSortOption.valueOf(prefs.songSortOption) }.getOrDefault(SongSortOption.TITLE)
     val filterChip = runCatching { SongFilterChip.valueOf(prefs.songFilterChip) }.getOrDefault(SongFilterChip.ALL)
     val isGridView = prefs.songsGridView

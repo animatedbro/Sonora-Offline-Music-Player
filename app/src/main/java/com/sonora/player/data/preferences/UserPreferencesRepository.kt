@@ -58,6 +58,7 @@ enum class ArtworkMotionStyle(val label: String) {
 
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val appSkin: AppSkin = AppSkin.DEFAULT,
     val appColorScheme: AppColorScheme = AppColorScheme.DEFAULT,
     val minDurationSec: Int = 30,
     val reelsStartFromHighlight: Boolean = false,
@@ -118,6 +119,7 @@ class UserPreferencesRepository @Inject constructor(
 ) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_SKIN = stringPreferencesKey("app_skin")
         val APP_COLOR_SCHEME = stringPreferencesKey("app_color_scheme")
         val MIN_DURATION_SEC = intPreferencesKey("min_duration_sec")
         val REELS_HIGHLIGHT = booleanPreferencesKey("reels_start_highlight")
@@ -334,6 +336,7 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    suspend fun setAppSkin(skin: AppSkin) { context.dataStore.edit { it[Keys.APP_SKIN] = skin.name } }
     suspend fun setBottomNavStyle(v: BottomNavStyle) { context.dataStore.edit { it[Keys.BOTTOM_NAV_STYLE] = v.name } }
     suspend fun setSongRowStyle(v: SongRowStyle) { context.dataStore.edit { it[Keys.SONG_ROW_STYLE] = v.name } }
     suspend fun setBackgroundAtmosphere(v: BackgroundAtmosphere) { context.dataStore.edit { it[Keys.BG_ATMOSPHERE] = v.name } }
@@ -368,4 +371,94 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun markBackgrounded(timestampMs: Long) {
         context.dataStore.edit { it[Keys.LAST_BG_AT_MS] = timestampMs }
     }
+}
+
+
+fun UserPreferences.effective(): UserPreferences = when (appSkin) {
+    AppSkin.DEFAULT -> this
+    AppSkin.LIQUID_GLASS_POP -> copy(
+        bottomNavStyle = BottomNavStyle.FLOATING_CAPSULE,
+        songRowStyle = SongRowStyle.POP_STICKER_CARDS,
+        backgroundAtmosphere = BackgroundAtmosphere.FLOATING_BOKEH,
+        miniPlayerArch = MiniPlayerArch.DOCKED_GLASS,
+        gridCardFrameStyle = GridCardFrameStyle.BORDERLESS_SOFT,
+        homeHeaderStyle = HomeHeaderStyle.WEATHER_TONE_CARD,
+        visualizerStyle = VisualizerStyle.SMOOTH_RIBBON_WAVE,
+        nowPlayingButtonStyle = NowPlayingButtonStyle.CLEAN_CIRCLES,
+        screenTransitionStyle = ScreenTransitionStyle.BOUNCY_POP_ZOOM,
+        iconographyStyle = IconographyStyle.TWO_TONE_DUOTONE,
+        nowPlayingStyle = NowPlayingStyle.BUBBLY_POP,
+        holdToBrowseStyle = HoldToBrowseStyle.REDESIGN,
+        progressBarStyle = ProgressBarStyle.WAVY,
+        artworkCornerStyle = ArtworkCornerStyle.SOFT,
+        appFontStyle = AppFontStyle.MODERN_SANS
+    )
+    AppSkin.PHANTOM_KINETIC -> copy(
+        bottomNavStyle = BottomNavStyle.SKEWED_HUD_BAR,
+        songRowStyle = SongRowStyle.SLANTED_ARCADE,
+        backgroundAtmosphere = BackgroundAtmosphere.RETRO_HALFTONE,
+        miniPlayerArch = MiniPlayerArch.SPLIT_COLOR_POP_PILL,
+        gridCardFrameStyle = GridCardFrameStyle.OFFSET_POP_SHADOW,
+        homeHeaderStyle = HomeHeaderStyle.ANGLED_CALLING_CARD,
+        visualizerStyle = VisualizerStyle.SHARP_BRUTALIST_NEEDLES,
+        nowPlayingButtonStyle = NowPlayingButtonStyle.SKEWED_ACTION_SHARDS,
+        screenTransitionStyle = ScreenTransitionStyle.DIAGONAL_SLASH_WIPE,
+        iconographyStyle = IconographyStyle.BOLD_FILLED_POP,
+        nowPlayingStyle = NowPlayingStyle.BUBBLY_POP,
+        holdToBrowseStyle = HoldToBrowseStyle.NEON_WAVE,
+        progressBarStyle = ProgressBarStyle.THICK,
+        artworkCornerStyle = ArtworkCornerStyle.SHARP,
+        appFontStyle = AppFontStyle.MODERN_SANS
+    )
+    AppSkin.TACTILE_HIFI -> copy(
+        bottomNavStyle = BottomNavStyle.SHARP_EDITORIAL_RAIL,
+        songRowStyle = SongRowStyle.VINYL_SLEEVE_STRIP,
+        backgroundAtmosphere = BackgroundAtmosphere.BLUEPRINT_SYNTH_GRID,
+        miniPlayerArch = MiniPlayerArch.TAPE_DECK,
+        gridCardFrameStyle = GridCardFrameStyle.VINYL_PEEKING_SLEEVE,
+        homeHeaderStyle = HomeHeaderStyle.CASSETTE_STAMP,
+        visualizerStyle = VisualizerStyle.CLASSIC_LED_MATRIX,
+        nowPlayingButtonStyle = NowPlayingButtonStyle.HARDWARE_TACTILE_KNOBS,
+        screenTransitionStyle = ScreenTransitionStyle.SLIDE_PARALLAX,
+        iconographyStyle = IconographyStyle.SHARP_GEOMETRIC,
+        nowPlayingStyle = NowPlayingStyle.DEFAULT,
+        holdToBrowseStyle = HoldToBrowseStyle.DEFAULT,
+        progressBarStyle = ProgressBarStyle.NORMAL,
+        artworkCornerStyle = ArtworkCornerStyle.VINYL_CIRCLE,
+        appFontStyle = AppFontStyle.MODERN_SANS
+    )
+    AppSkin.Y2K_CHROME_AERO -> copy(
+        bottomNavStyle = BottomNavStyle.BUBBLY_POP_DOCK,
+        songRowStyle = SongRowStyle.CLASSIC_GALLERY,
+        backgroundAtmosphere = BackgroundAtmosphere.FLOATING_BOKEH,
+        miniPlayerArch = MiniPlayerArch.DOCKED_GLASS,
+        gridCardFrameStyle = GridCardFrameStyle.CIRCULAR_MEDALLION,
+        homeHeaderStyle = HomeHeaderStyle.WEATHER_TONE_CARD,
+        visualizerStyle = VisualizerStyle.CIRCULAR_RADIAL_BURST,
+        nowPlayingButtonStyle = NowPlayingButtonStyle.CHUNKY_SQUIRCLE_DOCK,
+        screenTransitionStyle = ScreenTransitionStyle.BOUNCY_POP_ZOOM,
+        iconographyStyle = IconographyStyle.BOLD_FILLED_POP,
+        nowPlayingStyle = NowPlayingStyle.BUBBLY_POP,
+        holdToBrowseStyle = HoldToBrowseStyle.REDESIGN,
+        progressBarStyle = ProgressBarStyle.GRADIENT,
+        artworkCornerStyle = ArtworkCornerStyle.SOFT,
+        appFontStyle = AppFontStyle.MODERN_SANS
+    )
+    AppSkin.SWISS_MONOGRAPH -> copy(
+        bottomNavStyle = BottomNavStyle.MINIMAL_DOT_STRIP,
+        songRowStyle = SongRowStyle.NEWSPAPER_ZINE,
+        backgroundAtmosphere = BackgroundAtmosphere.PURE_INK,
+        miniPlayerArch = MiniPlayerArch.MINIMAL_LYRIC_TICKER,
+        gridCardFrameStyle = GridCardFrameStyle.POLAROID_MATTE,
+        homeHeaderStyle = HomeHeaderStyle.EDITORIAL_MASTHEAD,
+        visualizerStyle = VisualizerStyle.SHARP_BRUTALIST_NEEDLES,
+        nowPlayingButtonStyle = NowPlayingButtonStyle.ARCHITECTURAL_OUTLINED,
+        screenTransitionStyle = ScreenTransitionStyle.VERTICAL_CURTAIN,
+        iconographyStyle = IconographyStyle.MINIMAL_TEXT_ONLY,
+        nowPlayingStyle = NowPlayingStyle.ARTISTIC_GALLERY,
+        holdToBrowseStyle = HoldToBrowseStyle.EDITORIAL_POSTER,
+        progressBarStyle = ProgressBarStyle.THIN,
+        artworkCornerStyle = ArtworkCornerStyle.SHARP,
+        appFontStyle = AppFontStyle.EDITORIAL_SERIF
+    )
 }

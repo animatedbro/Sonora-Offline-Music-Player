@@ -122,3 +122,13 @@ enum class PlaylistMotionStyle(val label: String) {
     SYNTH_GRID("Synth Grid"),
     CALM_MATTE("Calm Matte")
 }
+
+
+enum class AppSkin(val label: String, val tagline: String) {
+    DEFAULT("Sonora Classic", "Original Sonora look & individual custom mixes"),
+    LIQUID_GLASS_POP("Liquid Glass Pop", "Iridescent frosted glass, aurora blur & jelly physics"),
+    PHANTOM_KINETIC("Phantom Kinetic", "Stark black & crimson zine, skewed HUD & slash wipes"),
+    TACTILE_HIFI("Tactile Hi-Fi", "Matte hardware deck, safety orange & dual tape reels"),
+    Y2K_CHROME_AERO("Y2K Chrome & Aero", "Glossy 3D gel buttons, brushed silver & aqua bubbles"),
+    SWISS_MONOGRAPH("Swiss Monograph", "Archival paper, 1dp gallery grid & serif liner notes")
+}

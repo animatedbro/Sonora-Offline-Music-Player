@@ -44,7 +44,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sonora.player.data.preferences.AppSkin
 import com.sonora.player.data.preferences.BackgroundAtmosphere
+import com.sonora.player.ui.theme.LocalAppSkin
 import com.sonora.player.data.preferences.GridCardFrameStyle
 import com.sonora.player.data.preferences.VisualizerStyle
 import kotlin.math.PI
@@ -57,7 +59,8 @@ fun BackgroundAtmosphereOverlay(
     atmosphere: BackgroundAtmosphere,
     modifier: Modifier = Modifier
 ) {
-    if (atmosphere == BackgroundAtmosphere.DEFAULT || atmosphere == BackgroundAtmosphere.PURE_INK) return
+    val appSkin = LocalAppSkin.current
+    if (appSkin == AppSkin.DEFAULT && (atmosphere == BackgroundAtmosphere.DEFAULT || atmosphere == BackgroundAtmosphere.PURE_INK)) return
 
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
@@ -71,7 +74,94 @@ fun BackgroundAtmosphereOverlay(
         label = "bgDrift"
     )
 
+    val tertiary = MaterialTheme.colorScheme.tertiary
     Canvas(modifier = modifier.fillMaxSize()) {
+        when (appSkin) {
+            AppSkin.LIQUID_GLASS_POP -> {
+                drawCircle(primary.copy(alpha = 0.16f), size.width * 0.45f, Offset(size.width * (0.18f + drift * 0.25f), size.height * 0.18f))
+                drawCircle(secondary.copy(alpha = 0.14f), size.width * 0.40f, Offset(size.width * (0.85f - drift * 0.22f), size.height * 0.55f))
+                drawCircle(tertiary.copy(alpha = 0.12f), size.width * 0.32f, Offset(size.width * (0.35f + drift * 0.18f), size.height * 0.85f))
+                return@Canvas
+            }
+            AppSkin.PHANTOM_KINETIC -> {
+                val path = Path().apply {
+                    moveTo(0f, size.height * (0.15f + drift * 0.05f))
+                    lineTo(size.width, size.height * (0.04f + drift * 0.03f))
+                    lineTo(size.width, size.height * (0.12f + drift * 0.03f))
+                    lineTo(0f, size.height * (0.24f + drift * 0.05f))
+                    close()
+                }
+                drawPath(path, primary.copy(alpha = 0.10f))
+                val step = 28f
+                var y = 0f
+                while (y < size.height * 0.32f) {
+                    val alpha = (1f - y / (size.height * 0.32f)) * 0.20f
+                    var x = 0f
+                    while (x < size.width) {
+                        drawCircle(secondary.copy(alpha = alpha), radius = 2.4f, center = Offset(x, y))
+                        x += step
+                    }
+                    y += step
+                }
+                return@Canvas
+            }
+            AppSkin.TACTILE_HIFI -> {
+                val step = 64f
+                var y = 0f
+                while (y < size.height) {
+                    drawLine(onBg.copy(alpha = 0.05f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                    y += step
+                }
+                var x = 0f
+                while (x < size.width) {
+                    drawLine(onBg.copy(alpha = 0.05f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                    x += step
+                }
+                // Subtle top hardware LED strip
+                repeat(12) { idx ->
+                    val active = idx < (4 + (drift * 7).toInt())
+                    drawRect(
+                        color = if (active) primary.copy(alpha = 0.35f) else onBg.copy(alpha = 0.06f),
+                        topLeft = Offset(24f + idx * 18f, 18f),
+                        size = Size(12f, 5f)
+                    )
+                }
+                return@Canvas
+            }
+            AppSkin.Y2K_CHROME_AERO -> {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        listOf(primary.copy(alpha = 0.14f), Color.Transparent, secondary.copy(alpha = 0.09f))
+                    )
+                )
+                val bubbles = listOf(
+                    Triple(0.2f + drift * 0.08f, 0.22f - drift * 0.05f, 44f),
+                    Triple(0.78f - drift * 0.06f, 0.38f + drift * 0.06f, 62f),
+                    Triple(0.32f + drift * 0.05f, 0.72f - drift * 0.07f, 36f),
+                    Triple(0.82f - drift * 0.04f, 0.84f - drift * 0.04f, 52f)
+                )
+                bubbles.forEach { (bx, by, r) ->
+                    val c = Offset(size.width * bx, size.height * by)
+                    drawCircle(primary.copy(alpha = 0.14f), r, c)
+                    drawCircle(Color.White.copy(alpha = 0.22f), r * 0.35f, Offset(c.x - r * 0.28f, c.y - r * 0.28f))
+                }
+                return@Canvas
+            }
+            AppSkin.SWISS_MONOGRAPH -> {
+                val colW = size.width / 4f
+                for (i in 1..3) {
+                    drawLine(onBg.copy(alpha = 0.06f), Offset(colW * i, 0f), Offset(colW * i, size.height), strokeWidth = 1f)
+                }
+                val rowH = 120f
+                var y = rowH
+                while (y < size.height) {
+                    drawLine(onBg.copy(alpha = 0.05f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                    y += rowH
+                }
+                return@Canvas
+            }
+            AppSkin.DEFAULT -> Unit
+        }
         when (atmosphere) {
             BackgroundAtmosphere.ANALOG_FILM_GRAIN -> {
                 val rng = Random((drift * 12).toInt() + 42)

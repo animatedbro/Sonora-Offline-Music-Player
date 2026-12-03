@@ -61,6 +61,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.sonora.player.R
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.sonora.player.data.preferences.AppSkin
 import com.sonora.player.data.preferences.ArtworkCornerStyle
 import com.sonora.player.data.preferences.ArtworkMotionStyle
 import com.sonora.player.data.preferences.HoldToBrowseStyle
@@ -235,6 +256,38 @@ fun SettingsScreen(
                             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
+                            item {
+                                BubblySettingCard {
+                                    Text("Full App Skin", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        if (prefs.appSkin == AppSkin.DEFAULT)
+                                            "Sonora Classic is active. Pick a total UI overhaul below or mix individual styles."
+                                        else
+                                            "${prefs.appSkin.label} is active across the entire app. Select Sonora Classic to restore custom mixes.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        AppSkin.entries.chunked(2).forEach { pair ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                pair.forEach { skin ->
+                                                    AppSkinPreviewCard(
+                                                        skin = skin,
+                                                        selected = prefs.appSkin == skin,
+                                                        onClick = { viewModel.setAppSkin(skin) },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                }
+                                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             item {
                                 BubblySettingCard {
                                     Text("Theme", style = MaterialTheme.typography.titleMedium)
@@ -834,5 +887,171 @@ private fun SettingToggleRow(
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+
+@Composable
+private fun AppSkinPreviewCard(
+    skin: AppSkin,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val anim = rememberInfiniteTransition(label = "skinPrev_${skin.name}")
+    val phase by anim.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+        label = "phase"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.02f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+        label = "skinScale"
+    )
+
+    val (bgColor, accentColor, secondaryColor, cornerDp, textColor) = when (skin) {
+        AppSkin.DEFAULT -> listOf(Color(0xFF17171F), Color(0xFFFF6B6B), Color(0xFFB39DDB), 18, Color(0xFFF6F6F8))
+        AppSkin.LIQUID_GLASS_POP -> listOf(Color(0xFF101830), Color(0xFF6FFFE9), Color(0xFFFF7EB6), 22, Color(0xFFF2F6FF))
+        AppSkin.PHANTOM_KINETIC -> listOf(Color(0xFF09090C), Color(0xFFFF1E42), Color(0xFFF6FF00), 4, Color(0xFFFAFAFA))
+        AppSkin.TACTILE_HIFI -> listOf(Color(0xFFEAE6DC), Color(0xFFFF5500), Color(0xFF2CE59B), 6, Color(0xFF1B1C1E))
+        AppSkin.Y2K_CHROME_AERO -> listOf(Color(0xFF0A243D), Color(0xFF00D4FF), Color(0xFF6BFF9E), 20, Color(0xFFEAF7FF))
+        AppSkin.SWISS_MONOGRAPH -> listOf(Color(0xFFF7F4ED), Color(0xFFD9381E), Color(0xFF111111), 0, Color(0xFF111111))
+    }
+    val bg = bgColor as Color
+    val accent = accentColor as Color
+    val secondary = secondaryColor as Color
+    val radius = (cornerDp as Int).dp
+    val fg = textColor as Color
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(radius),
+        color = bg,
+        border = BorderStroke(
+            width = if (selected) 2.5.dp else 1.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else fg.copy(alpha = 0.22f)
+        ),
+        modifier = modifier.scale(scale)
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Live miniature animated canvas
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .clip(RoundedCornerShape((cornerDp - 4).coerceAtLeast(0).dp))
+                    .background(
+                        when (skin) {
+                            AppSkin.LIQUID_GLASS_POP -> Brush.linearGradient(listOf(accent.copy(alpha = 0.24f), secondary.copy(alpha = 0.22f)))
+                            AppSkin.Y2K_CHROME_AERO -> Brush.verticalGradient(listOf(accent.copy(alpha = 0.35f), Color(0xFF0D2F4F)))
+                            else -> Brush.linearGradient(listOf(fg.copy(alpha = 0.06f), fg.copy(alpha = 0.03f)))
+                        }
+                    )
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    when (skin) {
+                        AppSkin.DEFAULT -> {
+                            repeat(6) { i ->
+                                val h = size.height * (0.25f + 0.45f * kotlin.math.abs(kotlin.math.sin((phase * 6.28f + i * 0.9f).toDouble())).toFloat())
+                                drawRoundRect(
+                                    color = if (i % 2 == 0) accent else secondary,
+                                    topLeft = Offset(18f + i * 18f, (size.height - h) / 2f),
+                                    size = Size(10f, h),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f, 5f)
+                                )
+                            }
+                        }
+                        AppSkin.LIQUID_GLASS_POP -> {
+                            val sweepX = size.width * phase
+                            drawCircle(accent.copy(alpha = 0.45f), 26f, Offset(size.width * 0.25f, size.height * 0.5f))
+                            drawCircle(secondary.copy(alpha = 0.4f), 22f, Offset(size.width * 0.72f, size.height * 0.45f))
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.45f),
+                                start = Offset(sweepX - 20f, 0f),
+                                end = Offset(sweepX + 20f, size.height),
+                                strokeWidth = 10f
+                            )
+                        }
+                        AppSkin.PHANTOM_KINETIC -> {
+                            drawRect(secondary, Offset(14f, 14f), Size(size.width * 0.48f, size.height * 0.52f))
+                            drawRect(accent, Offset(10f + phase * 6f, 10f), Size(size.width * 0.48f, size.height * 0.52f))
+                            drawLine(Color.White, Offset(size.width * 0.72f, 8f), Offset(size.width * 0.92f, size.height - 8f), strokeWidth = 5f)
+                        }
+                        AppSkin.TACTILE_HIFI -> {
+                            val r = 16f
+                            val c1 = Offset(size.width * 0.34f, size.height * 0.46f)
+                            val c2 = Offset(size.width * 0.66f, size.height * 0.46f)
+                            drawCircle(fg.copy(alpha = 0.2f), r, c1, style = Stroke(3f))
+                            drawCircle(fg.copy(alpha = 0.2f), r, c2, style = Stroke(3f))
+                            val ang = phase * 6.283f
+                            drawLine(accent, c1, Offset(c1.x + r * kotlin.math.cos(ang), c1.y + r * kotlin.math.sin(ang)), 3f)
+                            drawLine(accent, c2, Offset(c2.x + r * kotlin.math.cos(ang), c2.y + r * kotlin.math.sin(ang)), 3f)
+                            repeat(5) { idx ->
+                                drawRect(if (idx < 3) accent else secondary, Offset(14f + idx * 14f, size.height - 12f), Size(10f, 5f))
+                            }
+                        }
+                        AppSkin.Y2K_CHROME_AERO -> {
+                            drawCircle(accent.copy(alpha = 0.5f), 22f, Offset(size.width * (0.2f + phase * 0.5f), size.height * 0.5f))
+                            drawCircle(Color.White.copy(alpha = 0.65f), 7f, Offset(size.width * (0.2f + phase * 0.5f) - 7f, size.height * 0.5f - 7f))
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.35f),
+                                topLeft = Offset(size.width * 0.55f, 14f),
+                                size = Size(size.width * 0.35f, size.height - 28f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f, 18f)
+                            )
+                        }
+                        AppSkin.SWISS_MONOGRAPH -> {
+                            drawLine(fg.copy(alpha = 0.25f), Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1.5f)
+                            drawLine(fg.copy(alpha = 0.25f), Offset(size.width * 0.45f, 0f), Offset(size.width * 0.45f, size.height), 1.5f)
+                            drawRect(accent, Offset(10f, 10f), Size(14f, 14f))
+                        }
+                    }
+                }
+                if (skin == AppSkin.SWISS_MONOGRAPH) {
+                    Text(
+                        "01",
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        color = fg,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                    )
+                }
+                if (selected) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(13.dp))
+                        }
+                    }
+                }
+            }
+
+            Column {
+                Text(
+                    skin.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = when (skin) {
+                        AppSkin.TACTILE_HIFI -> FontFamily.Monospace
+                        AppSkin.SWISS_MONOGRAPH -> FontFamily.Serif
+                        else -> FontFamily.SansSerif
+                    },
+                    color = fg,
+                    maxLines = 1
+                )
+                Text(
+                    skin.tagline,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = fg.copy(alpha = 0.72f),
+                    maxLines = 2
+                )
+            }
+        }
     }
 }

@@ -95,7 +95,7 @@ fun HomeScreen(
     val monthInsights by viewModel.currentMonthInsights.collectAsState()
     val isScanning by viewModel.isScanning.collectAsState()
     val isWrappedUnlocked = viewModel.isWrappedUnlocked()
-    val prefs by viewModel.preferences.collectAsState()
+    val prefs by viewModel.effectivePreferences.collectAsState()
 
     val greeting = when (LocalTime.now().hour) {
         in 5..11 -> "Good morning"

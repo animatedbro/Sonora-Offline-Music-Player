@@ -142,7 +142,7 @@ fun LibraryScreen(
     val playlists by viewModel.playlists.collectAsState()
     val likedSongs by viewModel.likedSongs.collectAsState()
     val albums by viewModel.albums.collectAsState()
-    val prefs by viewModel.preferences.collectAsState()
+    val prefs by viewModel.effectivePreferences.collectAsState()
     val artists by viewModel.artists.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
     val haptic = LocalHapticFeedback.current
@@ -543,7 +543,7 @@ fun AlbumDetailScreen(
     albumId: Long,
     onBack: () -> Unit
 ) {
-    val prefs by viewModel.preferences.collectAsState()
+    val prefs by viewModel.effectivePreferences.collectAsState()
     val albums by viewModel.albums.collectAsState()
     val album = albums.firstOrNull { it.id == albumId }
     val songs by viewModel.observeSongsByAlbum(albumId).collectAsState(initial = emptyList())
@@ -761,7 +761,7 @@ fun ArtistDetailScreen(
     artistName: String,
     onBack: () -> Unit
 ) {
-    val prefs by viewModel.preferences.collectAsState()
+    val prefs by viewModel.effectivePreferences.collectAsState()
     val songs by viewModel.observeSongsByArtist(artistName).collectAsState(initial = emptyList())
     val likedIds by viewModel.likedSongIds.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
