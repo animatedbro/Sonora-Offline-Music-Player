@@ -61,6 +61,7 @@ class SonoraMediaService : MediaSessionService() {
                             .setIsGaplessSupportRequired(false)
                             .build()
                     )
+                    .build()
             )
         }
         val loadControl = DefaultLoadControl.Builder()
