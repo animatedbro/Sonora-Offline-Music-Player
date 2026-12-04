@@ -26,7 +26,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -489,10 +497,99 @@ fun SettingsScreen(
                     }
 
                     SettingsFolder.LIBRARY_PLAYBACK -> {
+                        val folderContext = LocalContext.current
+                        val isScanning by viewModel.isScanning.collectAsState()
+                        val folderPickerLauncher = rememberLauncherForActivityResult(
+                            contract = ActivityResultContracts.OpenDocumentTree()
+                        ) { uri: Uri? ->
+                            if (uri != null) {
+                                runCatching {
+                                    folderContext.contentResolver.takePersistableUriPermission(
+                                        uri,
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    )
+                                }
+                                viewModel.addCustomMusicFolder(uri.toString())
+                            }
+                        }
+
                         LazyColumn(
                             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
+                            item {
+                                BubblySettingCard {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Music Folders", style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                "Add folders if the initial scan missed any songs. Sonora scans every subfolder thoroughly.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    if (prefs.customMusicFolders.isNotEmpty()) {
+                                        Spacer(Modifier.height(10.dp))
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            prefs.customMusicFolders.forEach { folderUri ->
+                                                val displayPath = remember(folderUri) {
+                                                    Uri.decode(folderUri).substringAfterLast("primary:", Uri.decode(folderUri).substringAfterLast(':')).ifBlank { folderUri }
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            displayPath,
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        IconButton(onClick = { viewModel.removeCustomMusicFolder(folderUri) }) {
+                                                            Icon(Icons.Rounded.Delete, contentDescription = "Remove folder", modifier = Modifier.size(18.dp))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                        FilledTonalButton(
+                                            onClick = { folderPickerLauncher.launch(null) },
+                                            shape = CircleShape,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Add Folder")
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { viewModel.onPermissionGrantedAndScan(forceFull = true) },
+                                            enabled = !isScanning,
+                                            shape = CircleShape,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            if (isScanning) {
+                                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Scanning…")
+                                            } else {
+                                                Text("Rescan All")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             item {
                                 BubblySettingCard {
                                     SettingRow("Rescan library", "Incremental MediaStore & metadata scan") {

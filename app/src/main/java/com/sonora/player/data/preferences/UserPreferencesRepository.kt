@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sonora.player.ui.theme.AppColorScheme
 import com.sonora.player.ui.theme.AppFontStyle
@@ -93,6 +94,7 @@ data class UserPreferences(
     val introRouletteEnabled: Boolean = true,
     val playlistPortraitReactionEnabled: Boolean = true,
     val introRouletteHighScore: Int = 0,
+    val customMusicFolders: List<String> = emptyList(),
     val bottomNavStyle: BottomNavStyle = BottomNavStyle.DEFAULT,
     val songRowStyle: SongRowStyle = SongRowStyle.DEFAULT,
     val backgroundAtmosphere: BackgroundAtmosphere = BackgroundAtmosphere.DEFAULT,
@@ -121,6 +123,7 @@ class UserPreferencesRepository @Inject constructor(
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val APP_SKIN = stringPreferencesKey("app_skin")
+        val CUSTOM_MUSIC_FOLDERS = stringSetPreferencesKey("custom_music_folders")
         val APP_COLOR_SCHEME = stringPreferencesKey("app_color_scheme")
         val MIN_DURATION_SEC = intPreferencesKey("min_duration_sec")
         val REELS_HIGHLIGHT = booleanPreferencesKey("reels_start_highlight")
@@ -221,6 +224,7 @@ class UserPreferencesRepository @Inject constructor(
             introRouletteEnabled = prefs[Keys.INTRO_ROULETTE_ENABLED] ?: true,
             playlistPortraitReactionEnabled = prefs[Keys.PLAYLIST_PORTRAIT_REACTION] ?: true,
             introRouletteHighScore = prefs[Keys.INTRO_ROULETTE_HIGH] ?: 0,
+            customMusicFolders = (prefs[Keys.CUSTOM_MUSIC_FOLDERS] ?: emptySet()).sorted(),
             bottomNavStyle = prefs[Keys.BOTTOM_NAV_STYLE]?.let { runCatching { BottomNavStyle.valueOf(it) }.getOrNull() } ?: BottomNavStyle.DEFAULT,
             songRowStyle = prefs[Keys.SONG_ROW_STYLE]?.let { runCatching { SongRowStyle.valueOf(it) }.getOrNull() } ?: SongRowStyle.DEFAULT,
             backgroundAtmosphere = prefs[Keys.BG_ATMOSPHERE]?.let { runCatching { BackgroundAtmosphere.valueOf(it) }.getOrNull() } ?: BackgroundAtmosphere.DEFAULT,
@@ -341,6 +345,18 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    suspend fun addCustomMusicFolder(treeUri: String) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.CUSTOM_MUSIC_FOLDERS] ?: emptySet()
+            prefs[Keys.CUSTOM_MUSIC_FOLDERS] = current + treeUri
+        }
+    }
+    suspend fun removeCustomMusicFolder(treeUri: String) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.CUSTOM_MUSIC_FOLDERS] ?: emptySet()
+            prefs[Keys.CUSTOM_MUSIC_FOLDERS] = current - treeUri
+        }
+    }
     suspend fun setAppSkin(skin: AppSkin) { context.dataStore.edit { it[Keys.APP_SKIN] = skin.name } }
     suspend fun setBottomNavStyle(v: BottomNavStyle) { context.dataStore.edit { it[Keys.BOTTOM_NAV_STYLE] = v.name } }
     suspend fun setSongRowStyle(v: SongRowStyle) { context.dataStore.edit { it[Keys.SONG_ROW_STYLE] = v.name } }

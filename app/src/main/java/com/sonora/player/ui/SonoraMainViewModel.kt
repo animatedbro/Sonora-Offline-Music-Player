@@ -498,6 +498,18 @@ class SonoraMainViewModel @Inject constructor(
     fun setMiniWrappedEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setMiniWrappedEnabled(enabled) } }
     fun setPlaylistPortraitReactionEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setPlaylistPortraitReactionEnabled(enabled) } }
     fun setIntroRouletteEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setIntroRouletteEnabled(enabled) } }
+    fun addCustomMusicFolder(treeUri: String) {
+        viewModelScope.launch {
+            prefsRepo.addCustomMusicFolder(treeUri)
+            onPermissionGrantedAndScan(forceFull = true)
+        }
+    }
+    fun removeCustomMusicFolder(treeUri: String) {
+        viewModelScope.launch {
+            prefsRepo.removeCustomMusicFolder(treeUri)
+            onPermissionGrantedAndScan(forceFull = true)
+        }
+    }
     fun setAppSkin(skin: AppSkin) { viewModelScope.launch { prefsRepo.setAppSkin(skin) } }
     fun setBottomNavStyle(v: BottomNavStyle) { viewModelScope.launch { prefsRepo.setBottomNavStyle(v) } }
     fun setSongRowStyle(v: SongRowStyle) { viewModelScope.launch { prefsRepo.setSongRowStyle(v) } }

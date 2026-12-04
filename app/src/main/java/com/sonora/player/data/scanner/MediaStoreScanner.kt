@@ -5,7 +5,10 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import com.sonora.player.data.preferences.UserPreferencesRepository
+import java.io.FileOutputStream
 import com.sonora.player.data.local.dao.SongDao
 import com.sonora.player.data.local.entity.AlbumEntity
 import com.sonora.player.data.local.entity.ArtistEntity
@@ -23,9 +26,10 @@ import kotlin.math.abs
 class MediaStoreScanner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val songDao: SongDao,
-    private val artworkGenerator: ProceduralArtworkGenerator
+    private val artworkGenerator: ProceduralArtworkGenerator,
+    private val prefsRepo: UserPreferencesRepository
 ) {
-    private val supportedExtensions = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "opus")
+    private val supportedExtensions = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "wma", "alac", "aiff")
 
     suspend fun scanLibrary(forceFullRescan: Boolean = false): Int = withContext(Dispatchers.IO) {
         val existingById = if (forceFullRescan) emptyMap() else songDao.getAllSongsSync().associateBy { it.id }
@@ -185,6 +189,23 @@ class MediaStoreScanner @Inject constructor(
             }
         }
 
+        // Thoroughly scan user-selected custom music folders (including subfolders) for any tracks missed by MediaStore
+        val customFolders = prefsRepo.getSnapshot().customMusicFolders
+        if (customFolders.isNotEmpty()) {
+            val seenPaths = scannedSongs.map { it.filePath.lowercase() }.toMutableSet()
+            val seenNameSizes = scannedSongs.map { "${File(it.filePath).name.lowercase()}|${it.sizeBytes}" }.toMutableSet()
+            customFolders.forEach { folderUriStr ->
+                scanCustomFolderTree(
+                    treeUriStr = folderUriStr,
+                    seenPaths = seenPaths,
+                    seenNameSizes = seenNameSizes,
+                    customAliases = customAliases,
+                    metadataOverrides = metadataOverrides,
+                    outSongs = scannedSongs
+                )
+            }
+        }
+
         val artists = scannedSongs.groupBy { it.artistName }.map { (name, list) ->
             ArtistEntity(
                 id = list.first().artistId,
@@ -288,4 +309,138 @@ class MediaStoreScanner @Inject constructor(
         }
         return result
     }
+
+    private fun scanCustomFolderTree(
+        treeUriStr: String,
+        seenPaths: MutableSet<String>,
+        seenNameSizes: MutableSet<String>,
+        customAliases: Map<String, String>,
+        metadataOverrides: Map<Long, com.sonora.player.data.local.entity.SongMetadataOverrideEntity>,
+        outSongs: MutableList<SongEntity>
+    ) {
+        val treeUri = runCatching { Uri.parse(treeUriStr) }.getOrNull() ?: return
+        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return
+        val folderArtDir = File(context.filesDir, "folder_art").apply { mkdirs() }
+
+        val queue = ArrayDeque<String>()
+        queue.add(rootDocId)
+        val visitedDirs = mutableSetOf<String>()
+
+        while (queue.isNotEmpty()) {
+            val dirId = queue.removeFirst()
+            if (!visitedDirs.add(dirId)) continue
+
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirId)
+            val projection = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED
+            )
+
+            runCatching {
+                context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    val sizeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+                    val modCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+
+                    while (cursor.moveToNext()) {
+                        val docId = cursor.getString(idCol) ?: continue
+                        val displayName = cursor.getString(nameCol) ?: continue
+                        val mime = cursor.getString(mimeCol) ?: ""
+                        val sizeBytes = cursor.getLong(sizeCol).coerceAtLeast(0L)
+                        val dateModified = cursor.getLong(modCol).coerceAtLeast(0L) / 1000L
+
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            queue.add(docId)
+                            continue
+                        }
+
+                        val ext = displayName.substringAfterLast('.', "").lowercase()
+                        val isAudio = mime.startsWith("audio/") || ext in supportedExtensions
+                        if (!isAudio) continue
+
+                        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                        val docUriStr = docUri.toString()
+                        val nameSizeKey = "${displayName.lowercase()}|$sizeBytes"
+                        if (docUriStr.lowercase() in seenPaths || (sizeBytes > 0 && nameSizeKey in seenNameSizes)) {
+                            continue
+                        }
+
+                        val songId = -(abs(docUriStr.hashCode().toLong()) + 10_000L)
+                        var title = displayName.substringBeforeLast('.').ifBlank { displayName }
+                        var artistName = "Unknown Artist"
+                        var albumName = "Unknown Album"
+                        var durationMs = 0L
+                        var year = 0
+                        var trackNum = 0
+                        var rawGenre: String? = null
+                        var artUri: String? = null
+
+                        val mmr = MediaMetadataRetriever()
+                        runCatching {
+                            mmr.setDataSource(context, docUri)
+                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }?.let { title = it }
+                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }?.let { artistName = it }
+                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.takeIf { it.isNotBlank() }?.let { albumName = it }
+                            durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            year = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.take(4)?.toIntOrNull() ?: 0
+                            trackNum = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)?.substringBefore('/')?.toIntOrNull() ?: 0
+                            rawGenre = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
+                            val pic = mmr.embeddedPicture
+                            if (pic != null && pic.isNotEmpty()) {
+                                val artFile = File(folderArtDir, "${abs(songId)}.jpg")
+                                if (!artFile.exists()) {
+                                    FileOutputStream(artFile).use { it.write(pic) }
+                                }
+                                artUri = Uri.fromFile(artFile).toString()
+                            }
+                        }
+                        runCatching { mmr.release() }
+
+                        if (durationMs <= 0L) continue
+
+                        val genre = GenreNormalizer.normalize(rawGenre, customAliases)
+                        val override = metadataOverrides[songId]
+                        val finalTitle = override?.title ?: title
+                        val finalArtist = override?.artistName ?: artistName
+                        val finalAlbum = override?.albumName ?: albumName
+                        val finalGenre = override?.genre ?: genre
+                        val finalArt = override?.albumArtUri ?: artUri ?: artworkGenerator.getOrCreateArtworkUri(finalTitle)
+                        val artistId = abs(finalArtist.hashCode().toLong()) + 1_000_000L
+                        val albumId = abs(finalAlbum.hashCode().toLong()) + 2_000_000L
+
+                        seenPaths.add(docUriStr.lowercase())
+                        if (sizeBytes > 0) seenNameSizes.add(nameSizeKey)
+
+                        outSongs.add(
+                            SongEntity(
+                                id = songId,
+                                title = finalTitle,
+                                artistId = artistId,
+                                artistName = finalArtist,
+                                albumId = albumId,
+                                albumName = finalAlbum,
+                                genre = finalGenre,
+                                durationMs = durationMs,
+                                year = year,
+                                trackNumber = trackNum,
+                                contentUri = docUriStr,
+                                filePath = docUriStr,
+                                albumArtUri = finalArt,
+                                dateAdded = System.currentTimeMillis() / 1000L,
+                                dateModified = dateModified,
+                                sizeBytes = sizeBytes,
+                                mimeType = mime.ifBlank { "audio/*" }
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
 }
