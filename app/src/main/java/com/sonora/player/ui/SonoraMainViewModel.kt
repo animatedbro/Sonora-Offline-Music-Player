@@ -502,6 +502,7 @@ class SonoraMainViewModel @Inject constructor(
     fun setAutoResumeOnLaunch(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAutoResumeOnLaunch(enabled) } }
     fun setSmartPreviousRestart(enabled: Boolean) { viewModelScope.launch { prefsRepo.setSmartPreviousRestart(enabled) } }
     fun setReelsDoubleTapLike(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsDoubleTapLike(enabled) } }
+    fun setChromecastEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setChromecastEnabled(enabled) } }
     fun setShowQualityBadgesOnPlayer(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowQualityBadgesOnPlayer(enabled) } }
     fun setShowGenreTags(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowGenreTags(enabled) } }
     fun setConfirmDestructiveActions(enabled: Boolean) { viewModelScope.launch { prefsRepo.setConfirmDestructiveActions(enabled) } }

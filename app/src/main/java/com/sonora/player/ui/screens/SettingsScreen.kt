@@ -797,6 +797,12 @@ fun SettingsScreen(
                                         onCheckedChange = { viewModel.setShowQualityBadgesOnPlayer(it) }
                                     )
                                     SettingToggleRow(
+                                        title = "Chromecast streaming",
+                                        subtitle = "Show Cast button on Now Playing to stream to TV & speakers",
+                                        checked = prefs.chromecastEnabled,
+                                        onCheckedChange = { viewModel.setChromecastEnabled(it) }
+                                    )
+                                    SettingToggleRow(
                                         title = "Confirm destructive actions",
                                         subtitle = "Ask before clearing listening history or deleting playlists",
                                         checked = prefs.confirmDestructiveActions,

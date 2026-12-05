@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.scale
 import androidx.compose.animation.fadeIn
@@ -214,32 +215,32 @@ fun SonoraAppScaffold(
                 enterTransition = {
                     when (prefs.screenTransitionStyle) {
                         ScreenTransitionStyle.GENTLE_FADE -> fadeIn(tween(340))
-                        ScreenTransitionStyle.BOUNCY_POP_ZOOM -> fadeIn(tween(240)) + scaleIn(tween(260), initialScale = 0.90f)
-                        ScreenTransitionStyle.DIAGONAL_SLASH_WIPE -> slideInHorizontally(tween(220)) { it } + fadeIn(tween(180))
-                        ScreenTransitionStyle.VERTICAL_CURTAIN -> slideInVertically(tween(280)) { it / 3 } + fadeIn(tween(220))
-                        else -> fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 12 }
+                        ScreenTransitionStyle.BOUNCY_POP_ZOOM -> fadeIn(tween(240)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.90f)
+                        ScreenTransitionStyle.DIAGONAL_SLASH_WIPE -> slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(180))
+                        ScreenTransitionStyle.VERTICAL_CURTAIN -> slideInVertically(tween(280)) { it / 3 } + fadeIn(tween(280, easing = FastOutSlowInEasing))
+                        else -> fadeIn(tween(320, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 12 }
                     }
                 },
                 exitTransition = {
                     when (prefs.screenTransitionStyle) {
                         ScreenTransitionStyle.GENTLE_FADE -> fadeOut(tween(280))
                         ScreenTransitionStyle.BOUNCY_POP_ZOOM -> fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.94f)
-                        ScreenTransitionStyle.DIAGONAL_SLASH_WIPE -> slideOutHorizontally(tween(220)) { -it / 3 } + fadeOut(tween(180))
+                        ScreenTransitionStyle.DIAGONAL_SLASH_WIPE -> slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 3 } + fadeOut(tween(180))
                         ScreenTransitionStyle.VERTICAL_CURTAIN -> fadeOut(tween(200))
-                        else -> fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { -it / 16 }
+                        else -> fadeOut(tween(280, easing = FastOutSlowInEasing)) + slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 16 }
                     }
                 },
                 popEnterTransition = {
                     when (prefs.screenTransitionStyle) {
                         ScreenTransitionStyle.GENTLE_FADE -> fadeIn(tween(300))
-                        ScreenTransitionStyle.BOUNCY_POP_ZOOM -> fadeIn(tween(220)) + scaleIn(tween(240), initialScale = 0.94f)
+                        ScreenTransitionStyle.BOUNCY_POP_ZOOM -> fadeIn(tween(280, easing = FastOutSlowInEasing)) + scaleIn(tween(240), initialScale = 0.94f)
                         else -> fadeIn(tween(240)) + slideInHorizontally(tween(240)) { -it / 12 }
                     }
                 },
                 popExitTransition = {
                     when (prefs.screenTransitionStyle) {
-                        ScreenTransitionStyle.GENTLE_FADE -> fadeOut(tween(260))
-                        ScreenTransitionStyle.VERTICAL_CURTAIN -> slideOutVertically(tween(260)) { it / 3 } + fadeOut(tween(200))
+                        ScreenTransitionStyle.GENTLE_FADE -> fadeOut(tween(320, easing = FastOutSlowInEasing))
+                        ScreenTransitionStyle.VERTICAL_CURTAIN -> slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { it / 3 } + fadeOut(tween(200))
                         else -> fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { it / 12 }
                     }
                 }

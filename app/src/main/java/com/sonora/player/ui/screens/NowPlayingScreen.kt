@@ -72,6 +72,17 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.material.icons.rounded.DragHandle
@@ -241,17 +252,7 @@ fun NowPlayingScreen(
             return@Box
         }
 
-        if (showImmersiveLyrics) {
-            ImmersiveFullScreenLyrics(
-                songTitle = song.title,
-                artistName = song.artistName,
-                artUri = song.albumArtUri,
-                lines = parsedLyrics,
-                activeIndex = activeLyricIndex,
-                onSeekToLine = { viewModel.playbackController.seekTo(it.timeMs) },
-                onExitImmersive = { showImmersiveLyrics = false }
-            )
-        } else {
+
             val onHapticTick = {
                 if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
@@ -378,15 +379,17 @@ fun NowPlayingScreen(
                 )
             }
         }
-    LaunchedEffect(Unit) {
-        viewModel.playbackController.initCastIfAvailable()
+    LaunchedEffect(prefs.chromecastEnabled) {
+        if (prefs.chromecastEnabled) {
+            viewModel.playbackController.initCastIfAvailable()
+        }
     }
 
-    if (!showImmersiveLyrics) {
+    if (prefs.chromecastEnabled && !showImmersiveLyrics) {
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 12.dp, end = 12.dp),
+                .padding(top = 18.dp, end = 74.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1956,15 +1959,26 @@ private fun ImmersiveFullScreenLyrics(
     songTitle: String,
     artistName: String,
     artUri: String?,
+    palette: ArtworkPaletteColors,
+    isPlaying: Boolean,
+    positionMs: Long,
+    durationMs: Long,
     lines: List<LrcLine>,
     activeIndex: Int,
+    onTogglePlayPause: () -> Unit,
+    onSeekMs: (Long) -> Unit,
     onSeekToLine: (LrcLine) -> Unit,
+    onOpenLyricsSource: () -> Unit,
     onExitImmersive: () -> Unit
 ) {
     val listState = rememberLazyListState()
+    var syncedMode by remember { mutableStateOf(true) }
 
-    LaunchedEffect(activeIndex) {
-        if (activeIndex >= 0 && activeIndex < lines.size) {
+    val bgTop = palette.background.copy(alpha = 0.98f)
+    val bgBottom = palette.primary.copy(alpha = 0.28f)
+
+    LaunchedEffect(activeIndex, syncedMode) {
+        if (syncedMode && activeIndex >= 0 && activeIndex < lines.size) {
             listState.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
         }
     }
@@ -1972,9 +1986,7 @@ private fun ImmersiveFullScreenLyrics(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { onExitImmersive() })
-            }
+            .background(Brush.verticalGradient(listOf(bgTop, palette.surface, bgTop)))
     ) {
         if (!artUri.isNullOrBlank()) {
             AsyncImage(
@@ -1983,43 +1995,213 @@ private fun ImmersiveFullScreenLyrics(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(56.dp)
+                    .blur(64.dp)
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.65f))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            bgTop.copy(alpha = 0.84f),
+                            palette.background.copy(alpha = 0.78f),
+                            bgBottom.copy(alpha = 0.88f)
+                        )
+                    )
+                )
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 28.dp, vertical = 28.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            Text(songTitle, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$artistName · Tap anywhere to exit", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.65f), maxLines = 1)
-
-            Spacer(Modifier.height(16.dp))
-
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(vertical = 56.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier.weight(1f)
+            // Top floating Mini-Player Pill
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color.Black.copy(alpha = 0.38f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                itemsIndexed(lines) { idx, line ->
-                    val isActive = idx == activeIndex
-                    Text(
-                        text = line.text,
-                        style = if (isActive) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineMedium,
-                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isActive) Color.White else Color.White.copy(alpha = 0.38f),
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSeekToLine(line) }
-                    )
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ArtworkImage(artUri, songTitle, modifier = Modifier.size(44.dp), cornerRadius = 12.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(songTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(artistName, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = onTogglePlayPause) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = "Play or Pause",
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
+
+            // Lyrics list with smooth scale/alpha transitions and top/bottom gradient fade masks
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(vertical = 72.dp, horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(22.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    itemsIndexed(lines) { idx, line ->
+                        val isActive = syncedMode && idx == activeIndex
+                        val isPast = syncedMode && activeIndex >= 0 && idx < activeIndex
+                        val targetScale = if (!syncedMode) 0.96f else if (isActive) 1.02f else 0.93f
+                        val animScale by animateFloatAsState(
+                            targetValue = targetScale,
+                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 320f),
+                            label = "lyricScale_$idx"
+                        )
+                        val animColor by androidx.compose.animation.animateColorAsState(
+                            targetValue = when {
+                                !syncedMode -> Color.White.copy(alpha = 0.92f)
+                                isActive -> Color.White
+                                isPast -> Color.White.copy(alpha = 0.28f)
+                                else -> Color.White.copy(alpha = 0.48f)
+                            },
+                            animationSpec = tween(360, easing = FastOutSlowInEasing),
+                            label = "lyricColor_$idx"
+                        )
+                        Text(
+                            text = line.text,
+                            style = if (isActive) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
+                            fontWeight = if (isActive || !syncedMode) FontWeight.Bold else FontWeight.SemiBold,
+                            color = animColor,
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    scaleX = animScale
+                                    scaleY = animScale
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                                }
+                                .clickable { onSeekToLine(line) }
+                        )
+                    }
+                }
+                // Soft top & bottom fade masks
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .align(Alignment.TopCenter)
+                        .background(Brush.verticalGradient(listOf(bgTop.copy(alpha = 0.9f), Color.Transparent)))
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, bgTop.copy(alpha = 0.95f))))
+                )
+            }
+
+            // Bottom Control Dock: Play/Pause pill + Smooth Wavy Progress + Synced/Static pills
+            val safeDur = durationMs.coerceAtLeast(1L)
+            val smoothProg by animateFloatAsState(
+                targetValue = (positionMs.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f),
+                animationSpec = tween(110, easing = LinearEasing),
+                label = "lyricsProg"
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    onClick = onTogglePlayPause,
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(width = 64.dp, height = 52.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = "Play or Pause",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.Black.copy(alpha = 0.45f),
+                    modifier = Modifier.weight(1f).height(52.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        SonoraProgressBar(
+                            progress = smoothProg,
+                            style = ProgressBarStyle.WAVY,
+                            isPlaying = isPlaying,
+                            onSeekFraction = { onSeekMs((it * safeDur).toLong()) }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = onExitImmersive,
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.4f),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        onClick = { syncedMode = true },
+                        shape = CircleShape,
+                        color = if (syncedMode) MaterialTheme.colorScheme.primaryContainer else Color.Black.copy(alpha = 0.4f)
+                    ) {
+                        Text(
+                            "Synced",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (syncedMode) MaterialTheme.colorScheme.onPrimaryContainer else Color.White.copy(alpha = 0.78f),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                        )
+                    }
+                    Surface(
+                        onClick = { syncedMode = false },
+                        shape = CircleShape,
+                        color = if (!syncedMode) MaterialTheme.colorScheme.primaryContainer else Color.Black.copy(alpha = 0.4f)
+                    ) {
+                        Text(
+                            "Static",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (!syncedMode) MaterialTheme.colorScheme.onPrimaryContainer else Color.White.copy(alpha = 0.78f),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onOpenLyricsSource,
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.4f),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "Lyrics options", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
