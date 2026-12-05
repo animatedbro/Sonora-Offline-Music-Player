@@ -2477,7 +2477,7 @@ private fun M3ExpressiveNowPlayingLayout(
                 modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = stringResource(R.string.cd_queue))
+                    Icon(Icons.Rounded.QueueMusic, contentDescription = "Queue")
                 }
             }
         }
@@ -2582,7 +2582,7 @@ private fun M3ExpressiveNowPlayingLayout(
             IconButton(onClick = onToggleShuffle) {
                 Icon(
                     Icons.Rounded.Shuffle,
-                    contentDescription = stringResource(R.string.cd_shuffle),
+                    contentDescription = "Shuffle",
                     tint = if (state.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -2624,7 +2624,7 @@ private fun M3ExpressiveNowPlayingLayout(
             IconButton(onClick = onCycleRepeat) {
                 Icon(
                     imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    contentDescription = stringResource(R.string.cd_repeat),
+                    contentDescription = "Repeat",
                     tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

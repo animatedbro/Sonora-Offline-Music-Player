@@ -415,7 +415,7 @@ fun MiniPlayerBar(
             }
         }
 
-        NowPlayingStyle.BUBBLY_POP -> {
+        NowPlayingStyle.BUBBLY_POP, NowPlayingStyle.M3_EXPRESSIVE -> {
             // Pill-shaped colorful pop capsule with circular art & chunky play pill
             Surface(
                 modifier = modifier
