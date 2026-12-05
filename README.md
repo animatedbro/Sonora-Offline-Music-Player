@@ -4,12 +4,6 @@
 
 Your entire music library, listening history, playlists, Insights, and Wrapped stories live **strictly on your device** with **zero ads, zero tracking, and zero cloud accounts**—while optional, user-triggered network features power **Chromecast streaming** 📺 on your local Wi-Fi and **LRCLIB mass `.lrc` lyrics downloading** 📝.
 
-## 📸 Screenshots
-
-| 🏠 Home Hub & Daily Five | 🎶 Hi-Res Now Playing | 🎨 6 Full App Skins & Reactions | 
-| ----- | ----- | ----- | 
-|  |  |  | 
-
 ## ✨ Highlights
 
 ### 🔊 Audiophile Engine, Formats & Connectivity

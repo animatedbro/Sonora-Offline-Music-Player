@@ -72,6 +72,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.material.icons.rounded.DragHandle
 import android.view.ContextThemeWrapper
@@ -377,6 +378,69 @@ fun NowPlayingScreen(
                 )
             }
         }
+    LaunchedEffect(Unit) {
+        viewModel.playbackController.initCastIfAvailable()
+    }
+
+    if (!showImmersiveLyrics) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (state.isCasting && !state.castDeviceName.isNullOrBlank()) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                ) {
+                    Text(
+                        text = "Casting · ${state.castDeviceName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            AndroidView(
+                factory = { ctx ->
+                    val themed = ContextThemeWrapper(ctx, androidx.appcompat.R.style.Theme_AppCompat_DayNight)
+                    MediaRouteButton(themed).apply {
+                        runCatching { CastButtonFactory.setUpMediaRouteButton(ctx, this) }
+                    }
+                },
+                modifier = Modifier.size(40.dp)
+            )
+        }
+    }
+
+    if (prefs.showQualityBadgesOnPlayer && qualityBadge != null && !showImmersiveLyrics) {
+        val qb = qualityBadge!!
+        Surface(
+            shape = CircleShape,
+            color = if (qb.isAtmos) Color(0xFF00B4D8).copy(alpha = 0.24f) else if (qb.isHiRes) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+            border = BorderStroke(1.dp, if (qb.isAtmos) Color(0xFF00D4FF) else if (qb.isHiRes) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 64.dp)
+        ) {
+            val badgeText = buildString {
+                if (qb.isHiRes && !qb.isAtmos) append("HI-RES · ")
+                append(qb.codec)
+                if (qb.detail.isNotBlank()) append(" · ${qb.detail}")
+            }
+            Text(
+                text = badgeText,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (qb.isAtmos) Color(0xFF80EEFF) else if (qb.isHiRes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+        }
+    }
     }
 
     if (showLyricsSourceDialog) {
@@ -491,69 +555,7 @@ fun NowPlayingScreen(
         )
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.playbackController.initCastIfAvailable()
-    }
 
-    if (!showImmersiveLyrics) {
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 12.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (state.isCasting && !state.castDeviceName.isNullOrBlank()) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                ) {
-                    Text(
-                        text = "Casting · ${state.castDeviceName}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            AndroidView(
-                factory = { ctx ->
-                    val themed = ContextThemeWrapper(ctx, androidx.appcompat.R.style.Theme_AppCompat_DayNight)
-                    MediaRouteButton(themed).apply {
-                        runCatching { CastButtonFactory.setUpMediaRouteButton(ctx, this) }
-                    }
-                },
-                modifier = Modifier.size(40.dp)
-            )
-        }
-    }
-
-    if (prefs.showQualityBadgesOnPlayer && qualityBadge != null && !showImmersiveLyrics) {
-        val qb = qualityBadge!!
-        Surface(
-            shape = CircleShape,
-            color = if (qb.isAtmos) Color(0xFF00B4D8).copy(alpha = 0.24f) else if (qb.isHiRes) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
-            border = BorderStroke(1.dp, if (qb.isAtmos) Color(0xFF00D4FF) else if (qb.isHiRes) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 64.dp)
-        ) {
-            val badgeText = buildString {
-                if (qb.isHiRes && !qb.isAtmos) append("HI-RES · ")
-                append(qb.codec)
-                if (qb.detail.isNotBlank()) append(" · ${qb.detail}")
-            }
-            Text(
-                text = badgeText,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (qb.isAtmos) Color(0xFF80EEFF) else if (qb.isHiRes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-            )
-        }
-    }
 
     if (showQueueSheet) {
         ModalBottomSheet(onDismissRequest = { showQueueSheet = false }) {
