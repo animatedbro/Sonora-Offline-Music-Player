@@ -554,7 +554,6 @@ fun NowPlayingScreen(
             )
         }
     }
-    }
 
     if (showQueueSheet) {
         ModalBottomSheet(onDismissRequest = { showQueueSheet = false }) {
