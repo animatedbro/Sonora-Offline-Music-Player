@@ -119,7 +119,8 @@ private enum class SettingsFolder(val title: String, val subtitle: String) {
     LIBRARY_PLAYBACK("Library & Playback", "Rescan, pack opening, crossfade & ReplayGain"),
     QUALITY_OF_LIFE("Quality of Life", "10+ helpful everyday listening & UI conveniences"),
     CURATION_DATA("Curation & Data", "Hidden tracks, genre merges & local backups"),
-    WRAPPED("Wrapped", "Preview & replay your annual music stories")
+    WRAPPED("Wrapped", "Preview & replay your annual music stories"),
+    EXPERIMENTAL("Experimental", "PlayerUI loading tweaks, blur & shuffle flags")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
