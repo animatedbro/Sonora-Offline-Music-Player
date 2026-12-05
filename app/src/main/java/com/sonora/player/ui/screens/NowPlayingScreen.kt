@@ -199,8 +199,9 @@ fun NowPlayingScreen(
     val parsedLyrics = remember(lyricsEntity?.rawLrc) {
         lyricsEntity?.rawLrc?.let { LrcParser.parse(it) }.orEmpty()
     }
-    val activeLyricIndex = remember(parsedLyrics, state.positionMs) {
-        LrcParser.findActiveIndex(parsedLyrics, state.positionMs)
+    val currentSyncOffsetMs = song?.let { prefs.lyricSyncOffsets[it.id] } ?: 0L
+    val activeLyricIndex = remember(parsedLyrics, state.positionMs, currentSyncOffsetMs) {
+        LrcParser.findActiveIndex(parsedLyrics, state.positionMs, currentSyncOffsetMs)
     }
 
     val lrcImportLauncher = rememberLauncherForActivityResult(
@@ -475,9 +476,16 @@ fun NowPlayingScreen(
                 animatedLyricsEnabled = prefs.animatedLyricsEnabled,
                 lyricBlurEnabled = prefs.lyricBlurEnabled,
                 lyricBlurStrength = prefs.lyricBlurStrength,
+                syncOffsetMs = currentSyncOffsetMs,
+                onAdjustSyncOffset = { deltaMs ->
+                    song.let { s ->
+                        val next = if (deltaMs == Long.MIN_VALUE) 0L else (currentSyncOffsetMs + deltaMs).coerceIn(-30_000L, 30_000L)
+                        viewModel.setLyricSyncOffset(s.id, next)
+                    }
+                },
                 onTogglePlayPause = { viewModel.playbackController.togglePlayPause() },
                 onSeekMs = { viewModel.playbackController.seekTo(it) },
-                onSeekToLine = { viewModel.playbackController.seekTo(it.timeMs) },
+                onSeekToLine = { viewModel.playbackController.seekTo((it.timeMs - currentSyncOffsetMs).coerceAtLeast(0L)) },
                 onOpenLyricsSource = { showLyricsSourceDialog = true },
                 onExitImmersive = { showImmersiveLyrics = false }
             )
@@ -2007,6 +2015,8 @@ private fun ImmersiveFullScreenLyrics(
     animatedLyricsEnabled: Boolean,
     lyricBlurEnabled: Boolean,
     lyricBlurStrength: Float,
+    syncOffsetMs: Long,
+    onAdjustSyncOffset: (Long) -> Unit,
     onTogglePlayPause: () -> Unit,
     onSeekMs: (Long) -> Unit,
     onSeekToLine: (LrcLine) -> Unit,
@@ -2167,6 +2177,38 @@ private fun ImmersiveFullScreenLyrics(
                             }
                             .clickable { onSeekToLine(line) }
                     )
+                }
+            }
+
+            // Per-song Sync Offset Adjuster (-0.5s / Reset / +0.5s)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = { onAdjustSyncOffset(-500L) },
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.42f)
+                ) {
+                    Text("-0.5s", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = { onAdjustSyncOffset(Long.MIN_VALUE) },
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.42f)
+                ) {
+                    val label = if (syncOffsetMs == 0L) "Sync 0.0s" else String.format("Sync %+.1fs", syncOffsetMs / 1000f)
+                    Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.88f), modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = { onAdjustSyncOffset(500L) },
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.42f)
+                ) {
+                    Text("+0.5s", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
                 }
             }
 

@@ -7,13 +7,18 @@ data class LrcLine(
 
 object LrcParser {
     private val timestampRegex = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
+    private val offsetRegex = Regex("""\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
 
     fun parse(raw: String): List<LrcLine> {
         if (raw.isBlank()) return emptyList()
         val lines = mutableListOf<LrcLine>()
         var hasTimestamps = false
+        var fileOffsetMs = 0L
 
         raw.lines().forEach { line ->
+            offsetRegex.find(line)?.let { m ->
+                fileOffsetMs = m.groupValues[1].toLongOrNull() ?: 0L
+            }
             val matches = timestampRegex.findAll(line).toList()
             if (matches.isNotEmpty()) {
                 hasTimestamps = true
@@ -29,7 +34,7 @@ object LrcParser {
                             3 -> fracStr.toLongOrNull() ?: 0L
                             else -> 0L
                         }
-                        val totalMs = min * 60_000L + sec * 1000L + ms
+                        val totalMs = (min * 60_000L + sec * 1000L + ms - fileOffsetMs).coerceAtLeast(0L)
                         lines.add(LrcLine(totalMs, lyricText))
                     }
                 }
@@ -40,18 +45,19 @@ object LrcParser {
             return lines.sortedBy { it.timeMs }
         }
 
-        // Plain-text fallback
         return raw.lines()
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .mapIndexed { idx, text -> LrcLine(timeMs = idx * 4000L, text = text) }
     }
 
-    fun findActiveIndex(lines: List<LrcLine>, positionMs: Long): Int {
+    fun findActiveIndex(lines: List<LrcLine>, positionMs: Long, syncOffsetMs: Long = 0L): Int {
         if (lines.isEmpty()) return -1
+        val effectivePos = positionMs + syncOffsetMs
+        if (effectivePos < lines[0].timeMs) return -1
         var active = 0
         for (i in lines.indices) {
-            if (lines[i].timeMs <= positionMs) active = i else break
+            if (lines[i].timeMs <= effectivePos) active = i else break
         }
         return active
     }

@@ -173,40 +173,59 @@ class LrclibMassDownloader @Inject constructor(
         return TrackMeta(title.trim(), artist.trim(), album.trim(), durationSec)
     }
 
+    private fun cleanTitle(raw: String): String =
+        raw.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim().ifBlank { raw }
+
     private fun fetchFromLrclib(title: String, artist: String, album: String, durationSec: Int): String? {
-        // 1. Try exact /api/get
-        if (title.isNotBlank() && artist.isNotBlank()) {
-            val urlStr = buildString {
-                append("https://lrclib.net/api/get?track_name=")
-                append(URLEncoder.encode(title, "UTF-8"))
-                append("&artist_name=")
-                append(URLEncoder.encode(artist, "UTF-8"))
-                if (album.isNotBlank()) {
-                    append("&album_name=")
-                    append(URLEncoder.encode(album, "UTF-8"))
+        val candidates = listOf(title, cleanTitle(title)).distinct().filter { it.isNotBlank() }
+
+        // 1. Try exact /api/get with duration matching (original title, then cleaned title)
+        if (artist.isNotBlank()) {
+            for (t in candidates) {
+                val urlStr = buildString {
+                    append("https://lrclib.net/api/get?track_name=")
+                    append(URLEncoder.encode(t, "UTF-8"))
+                    append("&artist_name=")
+                    append(URLEncoder.encode(artist, "UTF-8"))
+                    if (album.isNotBlank() && t == title) {
+                        append("&album_name=")
+                        append(URLEncoder.encode(album, "UTF-8"))
+                    }
+                    if (durationSec > 0) {
+                        append("&duration=")
+                        append(durationSec)
+                    }
                 }
-                if (durationSec > 0) {
-                    append("&duration=")
-                    append(durationSec)
-                }
+                val obj = httpGetJsonObject(urlStr)
+                val synced = obj?.optString("syncedLyrics")?.takeIf { it.isNotBlank() && it != "null" }
+                val plain = obj?.optString("plainLyrics")?.takeIf { it.isNotBlank() && it != "null" }
+                if (synced != null) return synced
+                if (plain != null) return plain
             }
-            val obj = httpGetJsonObject(urlStr)
-            val synced = obj?.optString("syncedLyrics")?.takeIf { it.isNotBlank() && it != "null" }
-            val plain = obj?.optString("plainLyrics")?.takeIf { it.isNotBlank() && it != "null" }
-            if (synced != null) return synced
-            if (plain != null) return plain
         }
 
-        // 2. Fallback to /api/search
-        val query = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" ")
+        // 2. Fallback to /api/search, picking the synced result closest to actual track duration
+        val cleanT = candidates.lastOrNull() ?: title
+        val query = listOf(artist, cleanT).filter { it.isNotBlank() }.joinToString(" ")
         if (query.isBlank()) return null
         val searchUrl = "https://lrclib.net/api/search?q=" + URLEncoder.encode(query, "UTF-8")
         val arr = httpGetJsonArray(searchUrl) ?: return null
+
+        var bestSynced: String? = null
+        var bestDiff = Double.MAX_VALUE
         for (i in 0 until arr.length()) {
             val item = arr.optJSONObject(i) ?: continue
-            val synced = item.optString("syncedLyrics").takeIf { it.isNotBlank() && it != "null" }
-            if (synced != null) return synced
+            val synced = item.optString("syncedLyrics").takeIf { it.isNotBlank() && it != "null" } ?: continue
+            val itemDur = item.optDouble("duration", -1.0)
+            val diff = if (durationSec > 0 && itemDur > 0) kotlin.math.abs(itemDur - durationSec) else 0.0
+            if (diff < bestDiff) {
+                bestDiff = diff
+                bestSynced = synced
+            }
         }
+        if (bestSynced != null && (durationSec <= 0 || bestDiff <= 8.0)) return bestSynced
+        if (bestSynced != null) return bestSynced
+
         for (i in 0 until arr.length()) {
             val item = arr.optJSONObject(i) ?: continue
             val plain = item.optString("plainLyrics").takeIf { it.isNotBlank() && it != "null" }

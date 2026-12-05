@@ -91,6 +91,7 @@ data class UserPreferences(
     val lyricBlurEnabled: Boolean = true,
     val lyricBlurStrength: Float = 2.5f,
     val persistentShuffleEnabled: Boolean = true,
+    val lyricSyncOffsets: Map<Long, Long> = emptyMap(),
     val confirmDestructiveActions: Boolean = true,
     val autoBackupEnabled: Boolean = true,
     val pauseOnVolumeZero: Boolean = false,
@@ -161,6 +162,7 @@ class UserPreferencesRepository @Inject constructor(
         val LYRIC_BLUR = booleanPreferencesKey("lyric_blur_enabled")
         val LYRIC_BLUR_STRENGTH = floatPreferencesKey("lyric_blur_strength")
         val PERSISTENT_SHUFFLE = booleanPreferencesKey("persistent_shuffle_enabled")
+        val LYRIC_SYNC_OFFSETS = stringPreferencesKey("lyric_sync_offsets")
         val CONFIRM_DESTRUCTIVE = booleanPreferencesKey("confirm_destructive")
         val AUTO_BACKUP = booleanPreferencesKey("auto_backup_enabled")
         val PAUSE_VOL_ZERO = booleanPreferencesKey("pause_on_volume_zero")
@@ -233,6 +235,16 @@ class UserPreferencesRepository @Inject constructor(
             lyricBlurEnabled = prefs[Keys.LYRIC_BLUR] ?: true,
             lyricBlurStrength = prefs[Keys.LYRIC_BLUR_STRENGTH] ?: 2.5f,
             persistentShuffleEnabled = prefs[Keys.PERSISTENT_SHUFFLE] ?: true,
+            lyricSyncOffsets = (prefs[Keys.LYRIC_SYNC_OFFSETS] ?: "")
+                .split(";")
+                .mapNotNull { entry ->
+                    val parts = entry.split(":")
+                    if (parts.size == 2) {
+                        val id = parts[0].toLongOrNull()
+                        val off = parts[1].toLongOrNull()
+                        if (id != null && off != null) id to off else null
+                    } else null
+                }.toMap(),
             confirmDestructiveActions = prefs[Keys.CONFIRM_DESTRUCTIVE] ?: true,
             autoBackupEnabled = prefs[Keys.AUTO_BACKUP] ?: true,
             pauseOnVolumeZero = prefs[Keys.PAUSE_VOL_ZERO] ?: false,
@@ -351,6 +363,22 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setAnimatedLyricsEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.ANIMATED_LYRICS] = enabled } }
     suspend fun setLyricBlurEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.LYRIC_BLUR] = enabled } }
     suspend fun setLyricBlurStrength(strength: Float) { context.dataStore.edit { it[Keys.LYRIC_BLUR_STRENGTH] = strength.coerceIn(0.5f, 4.0f) } }
+    suspend fun setLyricSyncOffset(songId: Long, offsetMs: Long) {
+        context.dataStore.edit { prefs ->
+            val map = (prefs[Keys.LYRIC_SYNC_OFFSETS] ?: "")
+                .split(";")
+                .mapNotNull { entry ->
+                    val parts = entry.split(":")
+                    if (parts.size == 2) {
+                        val id = parts[0].toLongOrNull()
+                        val off = parts[1].toLongOrNull()
+                        if (id != null && off != null) id to off else null
+                    } else null
+                }.toMap().toMutableMap()
+            if (offsetMs == 0L) map.remove(songId) else map[songId] = offsetMs
+            prefs[Keys.LYRIC_SYNC_OFFSETS] = map.entries.joinToString(";") { "${it.key}:${it.value}" }
+        }
+    }
     suspend fun setPersistentShuffleEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.PERSISTENT_SHUFFLE] = enabled } }
     suspend fun setChromecastEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.CHROMECAST_ENABLED] = enabled } }
     suspend fun setShowQualityBadgesOnPlayer(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_QUALITY_BADGES] = enabled } }

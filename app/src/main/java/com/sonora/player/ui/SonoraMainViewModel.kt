@@ -505,6 +505,7 @@ class SonoraMainViewModel @Inject constructor(
     fun setAnimatedLyricsEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAnimatedLyricsEnabled(enabled) } }
     fun setLyricBlurEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setLyricBlurEnabled(enabled) } }
     fun setLyricBlurStrength(strength: Float) { viewModelScope.launch { prefsRepo.setLyricBlurStrength(strength) } }
+    fun setLyricSyncOffset(songId: Long, offsetMs: Long) { viewModelScope.launch { prefsRepo.setLyricSyncOffset(songId, offsetMs) } }
     fun setPersistentShuffleEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setPersistentShuffleEnabled(enabled) } }
     fun setChromecastEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setChromecastEnabled(enabled) } }
     fun setShowQualityBadgesOnPlayer(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowQualityBadgesOnPlayer(enabled) } }
