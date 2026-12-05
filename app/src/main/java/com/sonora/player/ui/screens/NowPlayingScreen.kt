@@ -444,7 +444,6 @@ fun NowPlayingScreen(
             )
         }
     }
-    }
 
     if (showLyricsSourceDialog) {
         AlertDialog(
