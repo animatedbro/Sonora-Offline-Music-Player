@@ -176,7 +176,7 @@ private class ExpressiveMorphShape(
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val androidPath = morph.toPath(progress = progress.coerceIn(0f, 1f))
         val matrix = Matrix().apply {
-            scale(size.width, size.height)
+            setScale(size.width, size.height)
         }
         androidPath.transform(matrix)
         return Outline.Generic(androidPath.asComposePath())
