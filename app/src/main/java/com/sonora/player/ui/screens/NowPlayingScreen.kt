@@ -445,6 +445,36 @@ fun NowPlayingScreen(
             )
         }
     }
+
+    AnimatedVisibility(
+        visible = showImmersiveLyrics && song != null,
+        enter = fadeIn(tween(300, easing = FastOutSlowInEasing)) +
+            slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it / 8 } +
+            scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.96f),
+        exit = fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+            slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it / 8 } +
+            scaleOut(tween(240, easing = FastOutSlowInEasing), targetScale = 0.96f),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (song != null) {
+            ImmersiveFullScreenLyrics(
+                songTitle = song.title,
+                artistName = song.artistName,
+                artUri = song.albumArtUri,
+                palette = palette,
+                isPlaying = state.isPlaying,
+                positionMs = state.positionMs,
+                durationMs = state.durationMs,
+                lines = parsedLyrics,
+                activeIndex = activeLyricIndex,
+                onTogglePlayPause = { viewModel.playbackController.togglePlayPause() },
+                onSeekMs = { viewModel.playbackController.seekTo(it) },
+                onSeekToLine = { viewModel.playbackController.seekTo(it.timeMs) },
+                onOpenLyricsSource = { showLyricsSourceDialog = true },
+                onExitImmersive = { showImmersiveLyrics = false }
+            )
+        }
+    }
     }
 
     if (showLyricsSourceDialog) {
