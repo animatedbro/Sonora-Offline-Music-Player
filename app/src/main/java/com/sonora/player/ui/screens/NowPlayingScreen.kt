@@ -72,6 +72,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import kotlin.math.abs
 import com.sonora.player.data.preferences.ProgressBarStyle
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
@@ -467,6 +472,9 @@ fun NowPlayingScreen(
                 durationMs = state.durationMs,
                 lines = parsedLyrics,
                 activeIndex = activeLyricIndex,
+                animatedLyricsEnabled = prefs.animatedLyricsEnabled,
+                lyricBlurEnabled = prefs.lyricBlurEnabled,
+                lyricBlurStrength = prefs.lyricBlurStrength,
                 onTogglePlayPause = { viewModel.playbackController.togglePlayPause() },
                 onSeekMs = { viewModel.playbackController.seekTo(it) },
                 onSeekToLine = { viewModel.playbackController.seekTo(it.timeMs) },
@@ -1996,6 +2004,9 @@ private fun ImmersiveFullScreenLyrics(
     durationMs: Long,
     lines: List<LrcLine>,
     activeIndex: Int,
+    animatedLyricsEnabled: Boolean,
+    lyricBlurEnabled: Boolean,
+    lyricBlurStrength: Float,
     onTogglePlayPause: () -> Unit,
     onSeekMs: (Long) -> Unit,
     onSeekToLine: (LrcLine) -> Unit,
@@ -2005,8 +2016,19 @@ private fun ImmersiveFullScreenLyrics(
     val listState = rememberLazyListState()
     var syncedMode by remember { mutableStateOf(true) }
 
-    val bgTop = palette.background.copy(alpha = 0.98f)
-    val bgBottom = palette.primary.copy(alpha = 0.28f)
+    // Smooth blended palette backdrop matching the reference app (no harsh box edges)
+    val deepTone = Color(
+        red = (palette.primary.red * 0.24f + palette.background.red * 0.76f).coerceIn(0f, 1f),
+        green = (palette.primary.green * 0.24f + palette.background.green * 0.76f).coerceIn(0f, 1f),
+        blue = (palette.primary.blue * 0.24f + palette.background.blue * 0.76f).coerceIn(0f, 1f),
+        alpha = 1f
+    )
+    val midTone = Color(
+        red = (palette.secondary.red * 0.20f + palette.background.red * 0.80f).coerceIn(0f, 1f),
+        green = (palette.secondary.green * 0.20f + palette.background.green * 0.80f).coerceIn(0f, 1f),
+        blue = (palette.secondary.blue * 0.20f + palette.background.blue * 0.80f).coerceIn(0f, 1f),
+        alpha = 1f
+    )
 
     LaunchedEffect(activeIndex, syncedMode) {
         if (syncedMode && activeIndex >= 0 && activeIndex < lines.size) {
@@ -2017,7 +2039,7 @@ private fun ImmersiveFullScreenLyrics(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(bgTop, palette.background, bgTop)))
+            .background(Brush.verticalGradient(listOf(deepTone, midTone, deepTone)))
     ) {
         if (!artUri.isNullOrBlank()) {
             AsyncImage(
@@ -2026,22 +2048,22 @@ private fun ImmersiveFullScreenLyrics(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(64.dp)
+                    .blur(72.dp)
             )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            bgTop.copy(alpha = 0.84f),
-                            palette.background.copy(alpha = 0.78f),
-                            bgBottom.copy(alpha = 0.88f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                deepTone.copy(alpha = 0.88f),
+                                midTone.copy(alpha = 0.86f),
+                                deepTone.copy(alpha = 0.92f)
+                            )
                         )
                     )
-                )
-        )
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -2050,16 +2072,16 @@ private fun ImmersiveFullScreenLyrics(
         ) {
             // Top floating Mini-Player Pill
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color.Black.copy(alpha = 0.38f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.42f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ArtworkImage(artUri, songTitle, modifier = Modifier.size(44.dp), cornerRadius = 12.dp)
+                    ArtworkImage(artUri, songTitle, modifier = Modifier.size(42.dp), cornerRadius = 21.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(songTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2075,68 +2097,80 @@ private fun ImmersiveFullScreenLyrics(
                 }
             }
 
-            // Lyrics list with smooth scale/alpha transitions and top/bottom gradient fade masks
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(vertical = 72.dp, horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    itemsIndexed(lines) { idx, line ->
-                        val isActive = syncedMode && idx == activeIndex
-                        val isPast = syncedMode && activeIndex >= 0 && idx < activeIndex
-                        val targetScale = if (!syncedMode) 0.96f else if (isActive) 1.02f else 0.93f
-                        val animScale by animateFloatAsState(
-                            targetValue = targetScale,
-                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 320f),
-                            label = "lyricScale_$idx"
-                        )
-                        val animColor by androidx.compose.animation.animateColorAsState(
-                            targetValue = when {
-                                !syncedMode -> Color.White.copy(alpha = 0.92f)
-                                isActive -> Color.White
-                                isPast -> Color.White.copy(alpha = 0.28f)
-                                else -> Color.White.copy(alpha = 0.48f)
-                            },
-                            animationSpec = tween(360, easing = FastOutSlowInEasing),
-                            label = "lyricColor_$idx"
-                        )
-                        Text(
-                            text = line.text,
-                            style = if (isActive) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
-                            fontWeight = if (isActive || !syncedMode) FontWeight.Bold else FontWeight.SemiBold,
-                            color = animColor,
-                            textAlign = TextAlign.Start,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    scaleX = animScale
-                                    scaleY = animScale
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                                }
-                                .clickable { onSeekToLine(line) }
+            // Seamless DstIn alpha-blended lyrics list + Depth-of-Field blur on inactive lines
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(vertical = 84.dp, horizontal = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(26.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0.0f to Color.Transparent,
+                                0.14f to Color.Black,
+                                0.86f to Color.Black,
+                                1.0f to Color.Transparent
+                            ),
+                            blendMode = BlendMode.DstIn
                         )
                     }
+            ) {
+                itemsIndexed(lines) { idx, line ->
+                    val isActive = syncedMode && idx == activeIndex
+                    val isPast = syncedMode && activeIndex >= 0 && idx < activeIndex
+                    val distance = if (syncedMode && activeIndex >= 0) abs(idx - activeIndex) else 0
+
+                    val targetScale = if (!syncedMode) 0.96f else if (isActive) 1.03f else 0.94f
+                    val animScale by animateFloatAsState(
+                        targetValue = targetScale,
+                        animationSpec = if (animatedLyricsEnabled) {
+                            spring(dampingRatio = 0.76f, stiffness = 300f)
+                        } else tween(120),
+                        label = "lyricScale_$idx"
+                    )
+                    val animColor by animateColorAsState(
+                        targetValue = when {
+                            !syncedMode -> Color.White.copy(alpha = 0.92f)
+                            isActive -> Color.White
+                            isPast -> Color.White.copy(alpha = 0.24f)
+                            else -> Color.White.copy(alpha = 0.42f)
+                        },
+                        animationSpec = tween(if (animatedLyricsEnabled) 360 else 120, easing = FastOutSlowInEasing),
+                        label = "lyricColor_$idx"
+                    )
+                    val targetBlur = if (lyricBlurEnabled && syncedMode && !isActive && distance > 0) {
+                        (distance.coerceAtMost(3) * lyricBlurStrength * 0.9f).dp
+                    } else 0.dp
+                    val animBlur by animateDpAsState(
+                        targetValue = targetBlur,
+                        animationSpec = tween(if (animatedLyricsEnabled) 320 else 100),
+                        label = "lyricBlur_$idx"
+                    )
+
+                    Text(
+                        text = line.text,
+                        style = if (isActive) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
+                        fontWeight = if (isActive || !syncedMode) FontWeight.Bold else FontWeight.SemiBold,
+                        color = animColor,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .blur(animBlur)
+                            .graphicsLayer {
+                                scaleX = animScale
+                                scaleY = animScale
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                            }
+                            .clickable { onSeekToLine(line) }
+                    )
                 }
-                // Soft top & bottom fade masks
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .align(Alignment.TopCenter)
-                        .background(Brush.verticalGradient(listOf(bgTop.copy(alpha = 0.9f), Color.Transparent)))
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .align(Alignment.BottomCenter)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, bgTop.copy(alpha = 0.95f))))
-                )
             }
 
-            // Bottom Control Dock: Play/Pause pill + Smooth Wavy Progress + Synced/Static pills
+            // Bottom Control Dock
             val safeDur = durationMs.coerceAtLeast(1L)
             val smoothProg by animateFloatAsState(
                 targetValue = (positionMs.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f),
@@ -2189,7 +2223,7 @@ private fun ImmersiveFullScreenLyrics(
                 Surface(
                     onClick = onExitImmersive,
                     shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.4f),
+                    color = Color.Black.copy(alpha = 0.45f),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -2200,7 +2234,7 @@ private fun ImmersiveFullScreenLyrics(
                     Surface(
                         onClick = { syncedMode = true },
                         shape = CircleShape,
-                        color = if (syncedMode) MaterialTheme.colorScheme.primaryContainer else Color.Black.copy(alpha = 0.4f)
+                        color = if (syncedMode) MaterialTheme.colorScheme.primaryContainer else Color.Black.copy(alpha = 0.45f)
                     ) {
                         Text(
                             "Synced",
@@ -2213,7 +2247,7 @@ private fun ImmersiveFullScreenLyrics(
                     Surface(
                         onClick = { syncedMode = false },
                         shape = CircleShape,
-                        color = if (!syncedMode) MaterialTheme.colorScheme.primaryContainer else Color.Black.copy(alpha = 0.4f)
+                        color = if (!syncedMode) MaterialTheme.colorScheme.primaryContainer else Color.Black.copy(alpha = 0.45f)
                     ) {
                         Text(
                             "Static",
@@ -2227,7 +2261,7 @@ private fun ImmersiveFullScreenLyrics(
                 Surface(
                     onClick = onOpenLyricsSource,
                     shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.4f),
+                    color = Color.Black.copy(alpha = 0.45f),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {

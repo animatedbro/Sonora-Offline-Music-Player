@@ -189,7 +189,7 @@ class PlaybackController @Inject constructor(
         if (controller.mediaItemCount > 0) return
         scope.launch {
             val snap = prefs.getSnapshot()
-            controller.shuffleModeEnabled = snap.shuffleEnabled
+            controller.shuffleModeEnabled = if (snap.persistentShuffleEnabled) snap.shuffleEnabled else false
             controller.repeatMode = snap.repeatMode
             val ids = snap.lastQueueIds.split(",").mapNotNull { it.toLongOrNull() }
             if (ids.isEmpty()) return@launch

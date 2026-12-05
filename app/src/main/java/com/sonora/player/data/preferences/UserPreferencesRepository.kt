@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -86,6 +87,10 @@ data class UserPreferences(
     val showGenreTags: Boolean = true,
     val showQualityBadgesOnPlayer: Boolean = true,
     val chromecastEnabled: Boolean = true,
+    val animatedLyricsEnabled: Boolean = true,
+    val lyricBlurEnabled: Boolean = true,
+    val lyricBlurStrength: Float = 2.5f,
+    val persistentShuffleEnabled: Boolean = true,
     val confirmDestructiveActions: Boolean = true,
     val autoBackupEnabled: Boolean = true,
     val pauseOnVolumeZero: Boolean = false,
@@ -152,6 +157,10 @@ class UserPreferencesRepository @Inject constructor(
         val SHOW_GENRE_TAGS = booleanPreferencesKey("show_genre_tags")
         val SHOW_QUALITY_BADGES = booleanPreferencesKey("show_quality_badges")
         val CHROMECAST_ENABLED = booleanPreferencesKey("chromecast_enabled")
+        val ANIMATED_LYRICS = booleanPreferencesKey("animated_lyrics_enabled")
+        val LYRIC_BLUR = booleanPreferencesKey("lyric_blur_enabled")
+        val LYRIC_BLUR_STRENGTH = floatPreferencesKey("lyric_blur_strength")
+        val PERSISTENT_SHUFFLE = booleanPreferencesKey("persistent_shuffle_enabled")
         val CONFIRM_DESTRUCTIVE = booleanPreferencesKey("confirm_destructive")
         val AUTO_BACKUP = booleanPreferencesKey("auto_backup_enabled")
         val PAUSE_VOL_ZERO = booleanPreferencesKey("pause_on_volume_zero")
@@ -220,6 +229,10 @@ class UserPreferencesRepository @Inject constructor(
             showGenreTags = prefs[Keys.SHOW_GENRE_TAGS] ?: true,
             showQualityBadgesOnPlayer = prefs[Keys.SHOW_QUALITY_BADGES] ?: true,
             chromecastEnabled = prefs[Keys.CHROMECAST_ENABLED] ?: true,
+            animatedLyricsEnabled = prefs[Keys.ANIMATED_LYRICS] ?: true,
+            lyricBlurEnabled = prefs[Keys.LYRIC_BLUR] ?: true,
+            lyricBlurStrength = prefs[Keys.LYRIC_BLUR_STRENGTH] ?: 2.5f,
+            persistentShuffleEnabled = prefs[Keys.PERSISTENT_SHUFFLE] ?: true,
             confirmDestructiveActions = prefs[Keys.CONFIRM_DESTRUCTIVE] ?: true,
             autoBackupEnabled = prefs[Keys.AUTO_BACKUP] ?: true,
             pauseOnVolumeZero = prefs[Keys.PAUSE_VOL_ZERO] ?: false,
@@ -335,6 +348,10 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setAutoResumeOnLaunch(enabled: Boolean) { context.dataStore.edit { it[Keys.AUTO_RESUME] = enabled } }
     suspend fun setSmartPreviousRestart(enabled: Boolean) { context.dataStore.edit { it[Keys.SMART_PREV] = enabled } }
     suspend fun setReelsDoubleTapLike(enabled: Boolean) { context.dataStore.edit { it[Keys.REELS_DOUBLE_TAP] = enabled } }
+    suspend fun setAnimatedLyricsEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.ANIMATED_LYRICS] = enabled } }
+    suspend fun setLyricBlurEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.LYRIC_BLUR] = enabled } }
+    suspend fun setLyricBlurStrength(strength: Float) { context.dataStore.edit { it[Keys.LYRIC_BLUR_STRENGTH] = strength.coerceIn(0.5f, 4.0f) } }
+    suspend fun setPersistentShuffleEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.PERSISTENT_SHUFFLE] = enabled } }
     suspend fun setChromecastEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.CHROMECAST_ENABLED] = enabled } }
     suspend fun setShowQualityBadgesOnPlayer(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_QUALITY_BADGES] = enabled } }
     suspend fun setShowGenreTags(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_GENRE_TAGS] = enabled } }

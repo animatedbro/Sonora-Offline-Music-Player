@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -246,6 +247,15 @@ fun SettingsScreen(
                                     icon = Icons.Rounded.AutoAwesome,
                                     accent = MaterialTheme.colorScheme.primary,
                                     onClick = { currentFolder = SettingsFolder.WRAPPED }
+                                )
+                            }
+                            item {
+                                BubblyFolderCard(
+                                    title = SettingsFolder.EXPERIMENTAL.title,
+                                    subtitle = SettingsFolder.EXPERIMENTAL.subtitle,
+                                    icon = Icons.Rounded.Science,
+                                    accent = MaterialTheme.colorScheme.tertiary,
+                                    onClick = { currentFolder = SettingsFolder.EXPERIMENTAL }
                                 )
                             }
                             item {
@@ -842,6 +852,80 @@ fun SettingsScreen(
                                     SettingRow("Clear listening history", "Reset Insights and play_events") {
                                         viewModel.clearListeningHistory()
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsFolder.EXPERIMENTAL -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                Text(
+                                    "PlayerUI loading tweaks",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                            }
+                            item {
+                                BubblySettingCard {
+                                    SettingToggleRow(
+                                        title = "Animated Lyrics (High-end devices)",
+                                        subtitle = "Uses spring animations and visual effects for lyrics. May cause frame drops on low-end devices.",
+                                        checked = prefs.animatedLyricsEnabled,
+                                        onCheckedChange = { viewModel.setAnimatedLyricsEnabled(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Lyric Blur Effect",
+                                        subtitle = "Applies a depth-of-field blur to inactive lyrics.",
+                                        checked = prefs.lyricBlurEnabled,
+                                        onCheckedChange = { viewModel.setLyricBlurEnabled(it) }
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("Blur Strength", style = MaterialTheme.typography.titleMedium)
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                        ) {
+                                            Text(
+                                                text = String.format("%.1fx", prefs.lyricBlurStrength),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        "Adjust the intensity of the blur effect.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Slider(
+                                        value = prefs.lyricBlurStrength,
+                                        onValueChange = { viewModel.setLyricBlurStrength(it) },
+                                        valueRange = 0.5f..4.0f,
+                                        steps = 6,
+                                        enabled = prefs.lyricBlurEnabled
+                                    )
+                                }
+                            }
+                            item {
+                                BubblySettingCard {
+                                    SettingToggleRow(
+                                        title = "Persistent Shuffle",
+                                        subtitle = "Remember shuffle setting even after closing the app.",
+                                        checked = prefs.persistentShuffleEnabled,
+                                        onCheckedChange = { viewModel.setPersistentShuffleEnabled(it) }
+                                    )
                                 }
                             }
                         }
