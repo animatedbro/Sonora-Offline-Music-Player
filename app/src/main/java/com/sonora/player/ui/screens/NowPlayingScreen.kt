@@ -408,6 +408,34 @@ fun NowPlayingScreen(
                     onTapToFullscreenLyrics = { showImmersiveLyrics = true },
                     onChangeLyricsSource = { showLyricsSourceDialog = true }
                 )
+
+                NowPlayingStyle.M3_EXPRESSIVE -> M3ExpressiveNowPlayingLayout(
+                    song = song,
+                    state = state,
+                    prefs = prefs,
+                    palette = palette,
+                    isLiked = song.id in likedIds,
+                    artScale = artScale,
+                    effectiveRotation = effectiveRotation,
+                    lyricsEnabled = lyricsEnabled,
+                    parsedLyrics = parsedLyrics,
+                    activeLyricIndex = activeLyricIndex,
+                    onDismiss = onDismiss,
+                    onOpenQueue = { showQueueSheet = true },
+                    onToggleLike = onToggleLike,
+                    onSeek = { viewModel.playbackController.seekTo(it) },
+                    onToggleShuffle = { viewModel.playbackController.toggleShuffle() },
+                    onPrev = { viewModel.playbackController.skipPrevious() },
+                    onTogglePlayPause = { onHapticTick(); viewModel.playbackController.togglePlayPause() },
+                    onNext = { viewModel.playbackController.skipNext() },
+                    onCycleRepeat = { viewModel.playbackController.cycleRepeatMode() },
+                    onOpenSleep = { showSleepSheet = true },
+                    onOpenSpeed = { showSpeedSheet = true },
+                    onOpenEq = { showEqSheet = true },
+                    onLyricsClick = onLyricsClick,
+                    onTapToFullscreenLyrics = { showImmersiveLyrics = true },
+                    onChangeLyricsSource = { showLyricsSourceDialog = true }
+                )
             }
     LaunchedEffect(prefs.chromecastEnabled) {
         if (prefs.chromecastEnabled) {
@@ -2347,6 +2375,280 @@ private fun ImmersiveFullScreenLyrics(
                         Icon(Icons.Rounded.MoreVert, contentDescription = "Lyrics options", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
+            }
+        }
+    }
+}
+
+
+// ==============================================================================
+// STYLE 5: MATERIAL 3 EXPRESSIVE (Morphing shapes, tonal color-blocking & spring physics)
+// ==============================================================================
+@Composable
+private fun M3ExpressiveNowPlayingLayout(
+    song: SongEntity,
+    state: PlaybackUiState,
+    prefs: UserPreferences,
+    palette: ArtworkPaletteColors,
+    isLiked: Boolean,
+    artScale: Float,
+    effectiveRotation: Float,
+    lyricsEnabled: Boolean,
+    parsedLyrics: List<LrcLine>,
+    activeLyricIndex: Int,
+    onDismiss: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onToggleLike: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onPrev: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onOpenSleep: () -> Unit,
+    onOpenSpeed: () -> Unit,
+    onOpenEq: () -> Unit,
+    onLyricsClick: () -> Unit,
+    onTapToFullscreenLyrics: () -> Unit,
+    onChangeLyricsSource: () -> Unit
+) {
+    val playCorner by animateDpAsState(
+        targetValue = if (state.isPlaying) 40.dp else 20.dp,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+        label = "m3ExpPlayCorner"
+    )
+    val playWidth by animateDpAsState(
+        targetValue = if (state.isPlaying) 96.dp else 80.dp,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+        label = "m3ExpPlayWidth"
+    )
+    val artCornerDp by animateDpAsState(
+        targetValue = if (state.isPlaying) 38.dp else 24.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 300f),
+        label = "m3ExpArtCorner"
+    )
+
+    val tonalSurface = Color(
+        red = (palette.primary.red * 0.16f + MaterialTheme.colorScheme.surface.red * 0.84f).coerceIn(0f, 1f),
+        green = (palette.primary.green * 0.16f + MaterialTheme.colorScheme.surface.green * 0.84f).coerceIn(0f, 1f),
+        blue = (palette.primary.blue * 0.16f + MaterialTheme.colorScheme.surface.blue * 0.84f).coerceIn(0f, 1f),
+        alpha = 0.94f
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Expressive Top Pill Bar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = onDismiss,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_back))
+                }
+            }
+            Surface(
+                shape = CircleShape,
+                color = palette.primary.copy(alpha = 0.22f),
+                border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.45f))
+            ) {
+                Text(
+                    "EXPRESSIVE",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+            Surface(
+                onClick = onOpenQueue,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = stringResource(R.string.cd_queue))
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(0.55f))
+
+        // Morphing Expressive Artwork / Lyrics Stage
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth(0.86f)
+                .aspectRatio(1f)
+                .scale(artScale)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(artCornerDp + 6.dp),
+                color = palette.primary.copy(alpha = 0.20f),
+                modifier = Modifier.fillMaxSize()
+            ) {}
+            ArtworkImage(
+                artUri = song.albumArtUri,
+                contentDescription = song.title,
+                cornerRadius = artCornerDp,
+                modifier = Modifier
+                    .fillMaxSize(0.94f)
+                    .rotate(effectiveRotation)
+            )
+            if (lyricsEnabled) {
+                InPlaceLyricsBox(parsedLyrics, activeLyricIndex, onTapToFullscreenLyrics, onChangeLyricsSource)
+            }
+        }
+
+        Spacer(Modifier.weight(0.55f))
+
+        // Expressive Tonal Info + Like Pill Card
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = tonalSurface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        song.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${song.artistName} · ${song.albumName}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Surface(
+                    onClick = onToggleLike,
+                    shape = CircleShape,
+                    color = if (isLiked) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = stringResource(R.string.cd_like),
+                            tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Expressive Wavy Progress + Time Badges
+        val duration = state.durationMs.coerceAtLeast(1L)
+        SonoraProgressBar(
+            progress = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
+            style = ProgressBarStyle.WAVY,
+            isPlaying = state.isPlaying,
+            onSeekFraction = { onSeek((it * duration).toLong()) }
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(ShareHelper.formatDuration(state.positionMs), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(ShareHelper.formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Expressive Morphing Playback Cluster
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onToggleShuffle) {
+                Icon(
+                    Icons.Rounded.Shuffle,
+                    contentDescription = stringResource(R.string.cd_shuffle),
+                    tint = if (state.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(
+                onClick = onPrev,
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(width = 62.dp, height = 56.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.cd_previous), tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(30.dp))
+                }
+            }
+            Surface(
+                onClick = onTogglePlayPause,
+                shape = RoundedCornerShape(playCorner),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(width = playWidth, height = 74.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(R.string.cd_play_pause),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
+            Surface(
+                onClick = onNext,
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(width = 62.dp, height = 56.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(30.dp))
+                }
+            }
+            IconButton(onClick = onCycleRepeat) {
+                Icon(
+                    imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    contentDescription = stringResource(R.string.cd_repeat),
+                    tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Expressive Tonal Action Pill Dock
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val pillMod = Modifier.weight(1f).height(42.dp)
+            Surface(onClick = onLyricsClick, shape = CircleShape, color = if (lyricsEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, modifier = pillMod) {
+                Box(contentAlignment = Alignment.Center) { Text("Lyrics", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+            }
+            Surface(onClick = onOpenEq, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = pillMod) {
+                Box(contentAlignment = Alignment.Center) { Text("EQ", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+            }
+            Surface(onClick = onOpenSpeed, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = pillMod) {
+                Box(contentAlignment = Alignment.Center) { Text("${state.playbackSpeed}x", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+            }
+            Surface(onClick = onOpenSleep, shape = CircleShape, color = if (state.sleepTimerRemainingSec != null) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant, modifier = pillMod) {
+                Box(contentAlignment = Alignment.Center) { Text(if (state.sleepTimerRemainingSec != null) "${state.sleepTimerRemainingSec / 60}m" else "Sleep", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
             }
         }
     }

@@ -42,7 +42,8 @@ enum class NowPlayingStyle(val label: String) {
     DEFAULT("Default"),
     BUBBLY_POP("Bubbly Art Pop"),
     ARTISTIC_GALLERY("Artistic Aesthetic"),
-    JAP_RNB("Jap R&B")
+    JAP_RNB("Jap R&B"),
+    M3_EXPRESSIVE("Material 3 Expressive")
 }
 
 enum class HoldToBrowseStyle(val label: String) {
