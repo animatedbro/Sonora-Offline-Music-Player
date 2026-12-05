@@ -388,6 +388,20 @@ class SonoraMainViewModel @Inject constructor(
             lrclibMassDownloader.downloadForDirectory(treeUri)
         }
     }
+    private val syncedFetchAttempted = mutableSetOf<Long>()
+    fun ensureSyncedLyrics(song: SongEntity, hasSyncedAlready: Boolean) {
+        if (hasSyncedAlready || !syncedFetchAttempted.add(song.id)) return
+        viewModelScope.launch {
+            val embedded = lyricsRepository.loadEmbeddedLyrics(song)
+            val embeddedHasSync = embedded?.rawLrc?.let { Regex("""\[\d{1,3}:\d{2}""").containsMatchIn(it) } == true
+            if (!embeddedHasSync) {
+                val fetched = lrclibMassDownloader.fetchSyncedOnlyForSong(song.title, song.artistName, song.albumName, song.durationMs)
+                if (!fetched.isNullOrBlank()) {
+                    lyricsRepository.saveTypedLrc(song, fetched)
+                }
+            }
+        }
+    }
     fun tryLoadEmbeddedLyrics(song: SongEntity) {
         viewModelScope.launch {
             lyricsRepository.loadEmbeddedLyrics(song)

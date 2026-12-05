@@ -7,31 +7,72 @@ import android.media.MediaFormat
 import android.net.Uri
 import com.sonora.player.data.local.entity.SongEntity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
+data class VocalTimingProfile(
+    val firstVocalMs: Long = 0L,
+    /** Normalized vocal-active timestamps (ms) across the track for plain-text lyric alignment */
+    val activeVocalSlotsMs: List<Long> = emptyList(),
+    val isComplete: Boolean = false
+)
+
 /**
- * Offline vocal-onset detector using MediaExtractor + MediaCodec.
- * Scans up to the first 45 seconds of a track in 200ms frames, applying a simple
- * band-emphasizing differentiator (isolating mid-range vocal energy over sub-bass/chords)
- * to locate when singing begins after an instrumental intro.
+ * Instant, precision offline vocal detector using a 2nd-order Biquad Bandpass (300 Hz - 2800 Hz).
+ * Emits [firstVocalMs] immediately the moment sustained vocals enter (no waiting for 45s scan),
+ * then streams the full-track vocal activity map so plain-text lyrics follow verses, choruses,
+ * and pause through instrumental breaks.
  */
 object VocalOnsetDetector {
-    private val cache = ConcurrentHashMap<Long, Long>()
+    private val cache = ConcurrentHashMap<Long, VocalTimingProfile>()
 
-    suspend fun detectFirstVocalMs(context: Context, song: SongEntity): Long = withContext(Dispatchers.IO) {
-        cache[song.id]?.let { return@withContext it }
+    private class Biquad(b0: Double, b1: Double, b2: Double, a1: Double, a2: Double) {
+        private val nb0 = b0.toFloat()
+        private val nb1 = b1.toFloat()
+        private val nb2 = b2.toFloat()
+        private val na1 = a1.toFloat()
+        private val na2 = a2.toFloat()
+        private var x1 = 0f; private var x2 = 0f
+        private var y1 = 0f; private var y2 = 0f
 
-        val detected = runCatching { analyzeIntro(context, Uri.parse(song.contentUri), song.durationMs) }
-            .getOrDefault(0L)
-        cache[song.id] = detected
-        detected
+        fun process(x: Float): Float {
+            val y = nb0 * x + nb1 * x1 + nb2 * x2 - na1 * y1 - na2 * y2
+            x2 = x1; x1 = x
+            y2 = y1; y1 = y
+            return y
+        }
     }
 
-    private fun analyzeIntro(context: Context, uri: Uri, songDurationMs: Long): Long {
+    private fun makeHighPass(sr: Double, freq: Double, q: Double = 0.707): Biquad {
+        val w0 = 2.0 * PI * freq / sr
+        val alpha = sin(w0) / (2.0 * q)
+        val c = cos(w0)
+        val a0 = 1.0 + alpha
+        return Biquad((1.0 + c) / 2.0 / a0, -(1.0 + c) / a0, (1.0 + c) / 2.0 / a0, -2.0 * c / a0, (1.0 - alpha) / a0)
+    }
+
+    private fun makeLowPass(sr: Double, freq: Double, q: Double = 0.707): Biquad {
+        val w0 = 2.0 * PI * freq / sr
+        val alpha = sin(w0) / (2.0 * q)
+        val c = cos(w0)
+        val a0 = 1.0 + alpha
+        return Biquad((1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / a0, -2.0 * c / a0, (1.0 - alpha) / a0)
+    }
+
+    fun observeVocalTiming(context: Context, song: SongEntity): Flow<VocalTimingProfile> = flow {
+        cache[song.id]?.let {
+            emit(it)
+            if (it.isComplete) return@flow
+        }
+
+        val uri = Uri.parse(song.contentUri)
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -47,10 +88,16 @@ object VocalOnsetDetector {
                     break
                 }
             }
-            if (audioTrack < 0 || format == null) return 0L
+            if (audioTrack < 0 || format == null) {
+                emit(VocalTimingProfile(0L, emptyList(), true))
+                return@flow
+            }
 
             extractor.selectTrack(audioTrack)
-            val mime = format.getString(MediaFormat.KEY_MIME) ?: return 0L
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: run {
+                emit(VocalTimingProfile(0L, emptyList(), true))
+                return@flow
+            }
             val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
             val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
 
@@ -58,26 +105,34 @@ object VocalOnsetDetector {
             codec.configure(format, null, null, 0)
             codec.start()
 
-            val maxAnalyzeMs = minOf(45_000L, (songDurationMs * 0.45).toLong().coerceAtLeast(15_000L))
-            val samplesPerWindow = (sampleRate * 0.2).toInt().coerceAtLeast(1600) // 200ms window
-            val windowEnergies = mutableListOf<Double>()
+            val hp300 = makeHighPass(sampleRate.toDouble(), 300.0)
+            val lp2800 = makeLowPass(sampleRate.toDouble(), 2800.0)
 
-            var accSq = 0.0
-            var accCount = 0
-            var prevSample = 0f
-            var prevDiff = 0f
+            val frameMs = 120L
+            val samplesPerFrame = (sampleRate * (frameMs / 1000.0)).toInt().coerceAtLeast(960)
+            val maxScanMs = minOf(song.durationMs.coerceAtLeast(45_000L), 360_000L)
+
+            val frameScores = mutableListOf<Double>()
+            var baseline = 0.0
+            var baselineReady = false
+            var firstVocalMs: Long? = null
+            var consecutiveVocal = 0
+
+            var totSq = 0.0
+            var vocSq = 0.0
+            var count = 0
             var inputDone = false
             var outputDone = false
             val info = MediaCodec.BufferInfo()
 
-            while (!outputDone && windowEnergies.size * 200L < maxAnalyzeMs) {
+            while (!outputDone && frameScores.size * frameMs < maxScanMs) {
                 if (!inputDone) {
-                    val inIdx = codec.dequeueInputBuffer(5000)
+                    val inIdx = codec.dequeueInputBuffer(4000)
                     if (inIdx >= 0) {
                         val inBuf = codec.getInputBuffer(inIdx)
                         if (inBuf != null) {
                             val size = extractor.readSampleData(inBuf, 0)
-                            if (size < 0 || extractor.sampleTime / 1000L > maxAnalyzeMs) {
+                            if (size < 0 || extractor.sampleTime / 1000L > maxScanMs) {
                                 codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 inputDone = true
                             } else {
@@ -88,7 +143,7 @@ object VocalOnsetDetector {
                     }
                 }
 
-                val outIdx = codec.dequeueOutputBuffer(info, 5000)
+                val outIdx = codec.dequeueOutputBuffer(info, 4000)
                 if (outIdx >= 0) {
                     val outBuf = codec.getOutputBuffer(outIdx)
                     if (outBuf != null && info.size > 0) {
@@ -96,7 +151,6 @@ object VocalOnsetDetector {
                         val shortBuf = outBuf.asShortBuffer()
                         var i = 0
                         while (i < shortBuf.remaining()) {
-                            // Downmix to mono
                             var mono = 0f
                             for (ch in 0 until channels) {
                                 if (i < shortBuf.remaining()) {
@@ -106,56 +160,79 @@ object VocalOnsetDetector {
                             }
                             mono /= channels
 
-                            // Simple band-pass proxy: high-pass (diff) + mild smoothing attenuates deep bass & harsh hiss
-                            val hp = mono - 0.85f * prevSample
-                            prevSample = mono
-                            val bp = 0.55f * hp + 0.45f * prevDiff
-                            prevDiff = bp
+                            val voc = lp2800.process(hp300.process(mono))
+                            totSq += (mono * mono).toDouble()
+                            vocSq += (voc * voc).toDouble()
+                            count++
 
-                            accSq += (bp * bp).toDouble()
-                            accCount++
-                            if (accCount >= samplesPerWindow) {
-                                windowEnergies.add(sqrt(accSq / accCount))
-                                accSq = 0.0
-                                accCount = 0
+                            if (count >= samplesPerFrame) {
+                                val totRms = sqrt(totSq / count).coerceAtLeast(1e-5)
+                                val vocRms = sqrt(vocSq / count)
+                                val ratio = (vocRms / totRms).coerceIn(0.0, 1.0)
+                                val score = vocRms * (0.35 + 0.65 * ratio)
+                                frameScores.add(score)
+
+                                // Establish intro baseline from first ~1.0s (frames 2..9)
+                                if (!baselineReady && frameScores.size >= 10) {
+                                    val sorted = frameScores.subList(2, 10).sorted()
+                                    baseline = sorted[sorted.size / 2].coerceAtLeast(0.0012)
+                                    baselineReady = true
+                                }
+
+                                // Instant early detection of first vocal entry!
+                                if (baselineReady && firstVocalMs == null) {
+                                    val instantThresh = maxOf(baseline * 1.90, 0.018)
+                                    if (score >= instantThresh) {
+                                        consecutiveVocal++
+                                        if (consecutiveVocal >= 3) { // 360ms sustained vocal
+                                            val onsetFrame = (frameScores.size - 3).coerceAtLeast(0)
+                                            val detected = onsetFrame * frameMs
+                                            firstVocalMs = if (detected >= 1200L) detected else 0L
+                                            val interim = VocalTimingProfile(firstVocalMs!!, emptyList(), isComplete = false)
+                                            cache[song.id] = interim
+                                            emit(interim)
+                                        }
+                                    } else {
+                                        consecutiveVocal = 0
+                                    }
+                                }
+
+                                totSq = 0.0
+                                vocSq = 0.0
+                                count = 0
                             }
                         }
                     }
                     codec.releaseOutputBuffer(outIdx, false)
-                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                        outputDone = true
-                    }
+                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true
                 } else if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER && inputDone) {
                     break
                 }
             }
 
-            if (windowEnergies.size < 10) return 0L
+            // Build vocal-active slots across the full song for plain-text alignment
+            val finalOnset = firstVocalMs ?: 0L
+            val activeSlots = if (frameScores.isNotEmpty()) {
+                val peak = frameScores.maxOrNull() ?: baseline
+                val activeThresh = maxOf(baseline * 1.55, peak * 0.28)
+                val startFrame = (finalOnset / frameMs).toInt().coerceIn(0, frameScores.size)
+                (startFrame until frameScores.size)
+                    .filter { frameScores[it] >= activeThresh }
+                    .map { it * frameMs }
+            } else emptyList()
 
-            // First 1.6s baseline (skipping initial 400ms silence/fade)
-            val baselineSlice = windowEnergies.subList(2, minOf(10, windowEnergies.size))
-            val sortedBase = baselineSlice.sorted()
-            val baseline = sortedBase[sortedBase.size / 2].coerceAtLeast(0.002)
-            val peak = windowEnergies.maxOrNull() ?: baseline
-
-            // If intro is already near peak energy (track starts with full vocals/band immediately), onset = 0ms
-            if (baseline >= peak * 0.62) return 0L
-
-            val threshold = maxOf(baseline * 1.95, peak * 0.44)
-            // Require 3 consecutive 200ms windows (600ms sustained vocal presence) above threshold
-            for (w in 2 until windowEnergies.size - 2) {
-                if (windowEnergies[w] >= threshold &&
-                    windowEnergies[w + 1] >= threshold * 0.92 &&
-                    windowEnergies[w + 2] >= threshold * 0.90
-                ) {
-                    val detectedMs = w * 200L
-                    return if (detectedMs >= 1600L) detectedMs else 0L
-                }
-            }
-            return 0L
+            val finalProfile = VocalTimingProfile(
+                firstVocalMs = finalOnset,
+                activeVocalSlotsMs = activeSlots,
+                isComplete = true
+            )
+            cache[song.id] = finalProfile
+            emit(finalProfile)
+        } catch (_: Throwable) {
+            emit(VocalTimingProfile(0L, emptyList(), true))
         } finally {
             runCatching { codec?.stop(); codec?.release() }
             runCatching { extractor.release() }
         }
-    }
+    }.flowOn(Dispatchers.IO)
 }

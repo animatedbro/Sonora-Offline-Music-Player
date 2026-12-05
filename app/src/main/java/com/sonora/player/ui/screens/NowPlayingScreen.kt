@@ -145,6 +145,7 @@ import com.sonora.player.data.preferences.UserPreferences
 import com.sonora.player.domain.lyrics.LrcLine
 import com.sonora.player.domain.lyrics.LrcParser
 import com.sonora.player.domain.lyrics.VocalOnsetDetector
+import com.sonora.player.domain.lyrics.VocalTimingProfile
 import com.sonora.player.playback.PlaybackUiState
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.AnimatedWaveformBars
@@ -187,9 +188,13 @@ fun NowPlayingScreen(
     }.collectAsState(initial = null)
 
     val npContext = LocalContext.current
-    LaunchedEffect(song?.id, lyricsEntity?.songId) {
-        if (song != null && lyricsEntity == null) {
-            viewModel.tryLoadEmbeddedLyrics(song)
+    val hasSyncedTimestamps = remember(lyricsEntity?.rawLrc) {
+        lyricsEntity?.rawLrc?.let { Regex("""\[\d{1,3}:\d{2}""").containsMatchIn(it) } == true
+    }
+
+    LaunchedEffect(song?.id, lyricsEntity?.songId, hasSyncedTimestamps) {
+        if (song != null) {
+            viewModel.ensureSyncedLyrics(song, hasSyncedTimestamps)
         }
     }
 
@@ -197,13 +202,24 @@ fun NowPlayingScreen(
         value = song?.let { AudioQualityHelper.resolve(npContext, it) }
     }
 
-    val detectedVocalStartMs by produceState(initialValue = 0L, song?.id) {
-        value = song?.let { VocalOnsetDetector.detectFirstVocalMs(npContext, it) } ?: 0L
+    val vocalTiming by produceState(initialValue = VocalTimingProfile(), song?.id, hasSyncedTimestamps) {
+        if (song != null && !hasSyncedTimestamps) {
+            VocalOnsetDetector.observeVocalTiming(npContext, song).collect { profile ->
+                value = profile
+            }
+        } else {
+            value = VocalTimingProfile()
+        }
     }
 
-    val parsedLyrics = remember(lyricsEntity?.rawLrc, song?.durationMs, detectedVocalStartMs) {
+    val parsedLyrics = remember(lyricsEntity?.rawLrc, song?.durationMs, vocalTiming) {
         lyricsEntity?.rawLrc?.let {
-            LrcParser.parse(it, songDurationMs = song?.durationMs ?: 0L, vocalStartMs = detectedVocalStartMs)
+            LrcParser.parse(
+                raw = it,
+                songDurationMs = song?.durationMs ?: 0L,
+                vocalStartMs = vocalTiming.firstVocalMs,
+                activeVocalSlotsMs = vocalTiming.activeVocalSlotsMs
+            )
         }.orEmpty()
     }
     val currentSyncOffsetMs = song?.let { prefs.lyricSyncOffsets[it.id] } ?: 0L

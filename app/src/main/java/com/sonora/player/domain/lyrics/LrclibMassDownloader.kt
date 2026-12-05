@@ -173,6 +173,13 @@ class LrclibMassDownloader @Inject constructor(
         return TrackMeta(title.trim(), artist.trim(), album.trim(), durationSec)
     }
 
+    suspend fun fetchSyncedOnlyForSong(title: String, artist: String, album: String, durationMs: Long): String? = withContext(Dispatchers.IO) {
+        val durSec = (durationMs / 1000L).toInt()
+        val raw = fetchFromLrclib(title, artist, album, durSec) ?: return@withContext null
+        // Only return if it actually has synced timestamps
+        if (Regex("""\[\d{1,3}:\d{2}""").containsMatchIn(raw)) raw else null
+    }
+
     private fun cleanTitle(raw: String): String =
         raw.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim().ifBlank { raw }
 

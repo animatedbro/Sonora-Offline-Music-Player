@@ -86,6 +86,7 @@ git clone https://github.com/animatedbro/Sonora-Offline-Music-Player.git
 cd Sonora-Offline-Music-Player
 ./gradlew assembleDebug
 
+
 ```
 
 The output APK will be at `app/build/outputs/apk/debug/app-debug.apk`.
