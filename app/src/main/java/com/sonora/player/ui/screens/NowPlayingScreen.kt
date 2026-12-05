@@ -144,6 +144,7 @@ import com.sonora.player.data.preferences.NowPlayingStyle
 import com.sonora.player.data.preferences.UserPreferences
 import com.sonora.player.domain.lyrics.LrcLine
 import com.sonora.player.domain.lyrics.LrcParser
+import com.sonora.player.domain.lyrics.VocalOnsetDetector
 import com.sonora.player.playback.PlaybackUiState
 import com.sonora.player.ui.SonoraMainViewModel
 import com.sonora.player.ui.components.AnimatedWaveformBars
@@ -196,8 +197,14 @@ fun NowPlayingScreen(
         value = song?.let { AudioQualityHelper.resolve(npContext, it) }
     }
 
-    val parsedLyrics = remember(lyricsEntity?.rawLrc) {
-        lyricsEntity?.rawLrc?.let { LrcParser.parse(it) }.orEmpty()
+    val detectedVocalStartMs by produceState(initialValue = 0L, song?.id) {
+        value = song?.let { VocalOnsetDetector.detectFirstVocalMs(npContext, it) } ?: 0L
+    }
+
+    val parsedLyrics = remember(lyricsEntity?.rawLrc, song?.durationMs, detectedVocalStartMs) {
+        lyricsEntity?.rawLrc?.let {
+            LrcParser.parse(it, songDurationMs = song?.durationMs ?: 0L, vocalStartMs = detectedVocalStartMs)
+        }.orEmpty()
     }
     val currentSyncOffsetMs = song?.let { prefs.lyricSyncOffsets[it.id] } ?: 0L
     val activeLyricIndex = remember(parsedLyrics, state.positionMs, currentSyncOffsetMs) {
@@ -2209,6 +2216,20 @@ private fun ImmersiveFullScreenLyrics(
                     color = Color.Black.copy(alpha = 0.42f)
                 ) {
                     Text("+0.5s", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                }
+                val firstLineMs = lines.firstOrNull()?.timeMs ?: 0L
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = {
+                        // Snap line 0 to current playback position
+                        val targetOffset = firstLineMs - positionMs
+                        onAdjustSyncOffset(targetOffset - syncOffsetMs)
+                    },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
+                ) {
+                    Text("Vocals Here", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
             }
 

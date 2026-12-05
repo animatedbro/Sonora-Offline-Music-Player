@@ -5,12 +5,17 @@ data class LrcLine(
     val text: String
 )
 
+data class ParsedLrc(
+    val lines: List<LrcLine>,
+    val isSynced: Boolean
+)
+
 object LrcParser {
     private val timestampRegex = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
     private val offsetRegex = Regex("""\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
 
-    fun parse(raw: String): List<LrcLine> {
-        if (raw.isBlank()) return emptyList()
+    fun parseWithMeta(raw: String, songDurationMs: Long = 0L, vocalStartMs: Long = 0L): ParsedLrc {
+        if (raw.isBlank()) return ParsedLrc(emptyList(), isSynced = false)
         val lines = mutableListOf<LrcLine>()
         var hasTimestamps = false
         var fileOffsetMs = 0L
@@ -42,14 +47,31 @@ object LrcParser {
         }
 
         if (hasTimestamps && lines.isNotEmpty()) {
-            return lines.sortedBy { it.timeMs }
+            val sorted = lines.sortedBy { it.timeMs }
+            // If LRC starts near 0s while detected vocal onset is significantly later (>3s intro),
+            // shift only if the LRC itself looks like it started too early (<2.5s)
+            val autoShift = if (vocalStartMs >= 3000L && sorted.first().timeMs < 2500L) {
+                vocalStartMs - sorted.first().timeMs
+            } else 0L
+            val aligned = if (autoShift != 0L) sorted.map { it.copy(timeMs = it.timeMs + autoShift) } else sorted
+            return ParsedLrc(aligned, isSynced = true)
         }
 
-        return raw.lines()
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .mapIndexed { idx, text -> LrcLine(timeMs = idx * 4000L, text = text) }
+        // Plain-text lyrics: start cleanly at vocalStartMs and pace across actual remaining track duration
+        val plainLines = raw.lines().map { it.trim() }.filter { it.isNotBlank() }
+        if (plainLines.isEmpty()) return ParsedLrc(emptyList(), isSynced = false)
+
+        val startMs = vocalStartMs.coerceAtLeast(0L)
+        val usableEndMs = if (songDurationMs > startMs + 5000L) songDurationMs - 4000L else startMs + plainLines.size * 4000L
+        val stepMs = ((usableEndMs - startMs) / plainLines.size.coerceAtLeast(1)).coerceIn(2200L, 6500L)
+        val timed = plainLines.mapIndexed { idx, text ->
+            LrcLine(timeMs = startMs + idx * stepMs, text = text)
+        }
+        return ParsedLrc(timed, isSynced = false)
     }
+
+    fun parse(raw: String, songDurationMs: Long = 0L, vocalStartMs: Long = 0L): List<LrcLine> =
+        parseWithMeta(raw, songDurationMs, vocalStartMs).lines
 
     fun findActiveIndex(lines: List<LrcLine>, positionMs: Long, syncOffsetMs: Long = 0L): Int {
         if (lines.isEmpty()) return -1
