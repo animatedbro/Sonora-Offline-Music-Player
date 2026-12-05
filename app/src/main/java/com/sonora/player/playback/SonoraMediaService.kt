@@ -279,7 +279,7 @@ class SonoraMediaService : MediaLibraryService() {
                     .setTitle(title)
                     .setArtist(artistName)
                     .setAlbumTitle(albumName)
-                    .setArtworkUri(albumArtUri.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
+                    .setArtworkUri(albumArtUri?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) })
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .setExtras(Bundle().apply { putLong("durationMs", durationMs) })

@@ -166,14 +166,15 @@ fun NowPlayingScreen(
         if (song != null) viewModel.observeLyrics(song.id) else kotlinx.coroutines.flow.flowOf(null)
     }.collectAsState(initial = null)
 
-    LaunchedEffect(song?.id, lyricsEntity?.id) {
+    val npContext = LocalContext.current
+    LaunchedEffect(song?.id, lyricsEntity?.songId) {
         if (song != null && lyricsEntity == null) {
             viewModel.tryLoadEmbeddedLyrics(song)
         }
     }
 
     val qualityBadge by produceState<AudioQualityBadge?>(initialValue = null, song?.id) {
-        value = song?.let { AudioQualityHelper.resolve(context, it) }
+        value = song?.let { AudioQualityHelper.resolve(npContext, it) }
     }
 
     val parsedLyrics = remember(lyricsEntity?.rawLrc) {
@@ -488,6 +489,8 @@ fun NowPlayingScreen(
                 TextButton(onClick = { showTypeLrcDialog = false }) { Text("Cancel") }
             }
         )
+    }
+
     LaunchedEffect(Unit) {
         viewModel.playbackController.initCastIfAvailable()
     }
