@@ -178,6 +178,7 @@ fun NowPlayingScreen(
 
     var showQueueSheet by remember { mutableStateOf(false) }
     var showEqSheet by remember { mutableStateOf(false) }
+    var showMoreSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
     var showAbLoopDialog by remember { mutableStateOf(false) }
@@ -418,8 +419,6 @@ fun NowPlayingScreen(
                     prefs = prefs,
                     palette = palette,
                     isLiked = song.id in likedIds,
-                    artScale = artScale,
-                    effectiveRotation = effectiveRotation,
                     lyricsEnabled = lyricsEnabled,
                     parsedLyrics = parsedLyrics,
                     activeLyricIndex = activeLyricIndex,
@@ -432,9 +431,7 @@ fun NowPlayingScreen(
                     onTogglePlayPause = { onHapticTick(); viewModel.playbackController.togglePlayPause() },
                     onNext = { viewModel.playbackController.skipNext() },
                     onCycleRepeat = { viewModel.playbackController.cycleRepeatMode() },
-                    onOpenSleep = { showSleepSheet = true },
-                    onOpenSpeed = { showSpeedSheet = true },
-                    onOpenEq = { showEqSheet = true },
+                    onOpenMore = { showMoreSheet = true },
                     onLyricsClick = onLyricsClick,
                     onTapToFullscreenLyrics = { showImmersiveLyrics = true },
                     onChangeLyricsSource = { showLyricsSourceDialog = true }
@@ -662,7 +659,7 @@ fun NowPlayingScreen(
 
 
     if (showQueueSheet) {
-        ModalBottomSheet(onDismissRequest = { showQueueSheet = false }) {
+        ModalBottomSheet(onDismissRequest = { showQueueSheet = false }, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
             var draggedIdx by remember { mutableStateOf<Int?>(null) }
             var dragDeltaY by remember { mutableStateOf(0f) }
             val rowHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
@@ -753,6 +750,32 @@ fun NowPlayingScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (showMoreSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showMoreSheet = false },
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+        ) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Playback & Audio Tools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Surface(onClick = { showMoreSheet = false; showEqSheet = true }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                    Text("Equalizer", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                }
+                Surface(onClick = { showMoreSheet = false; showSpeedSheet = true }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                    Text("Playback Speed (${state.playbackSpeed}x)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                }
+                Surface(onClick = { showMoreSheet = false; showSleepSheet = true }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                    Text("Sleep Timer", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                }
+                if (prefs.abLoopEnabled) {
+                    Surface(onClick = { showMoreSheet = false; showAbLoopDialog = true }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                        Text("Quick A–B Loop", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -2001,7 +2024,7 @@ private fun P3RShardPill(
 }
 
 @Composable
-private fun InPlaceLyricsBox(
+internal fun InPlaceLyricsBox(
     lines: List<LrcLine>,
     activeIndex: Int,
     onTapToFullscreen: () -> Unit,
@@ -2384,370 +2407,3 @@ private fun ImmersiveFullScreenLyrics(
 }
 
 
-// ==============================================================================
-// STYLE 5: MATERIAL 3 EXPRESSIVE (Unique Scalloped Art Stage + Asymmetric Hero Play Pill)
-// ==============================================================================
-@Composable
-private fun M3ExpressiveNowPlayingLayout(
-    song: SongEntity,
-    state: PlaybackUiState,
-    prefs: UserPreferences,
-    palette: ArtworkPaletteColors,
-    isLiked: Boolean,
-    artScale: Float,
-    effectiveRotation: Float,
-    lyricsEnabled: Boolean,
-    parsedLyrics: List<LrcLine>,
-    activeLyricIndex: Int,
-    onDismiss: () -> Unit,
-    onOpenQueue: () -> Unit,
-    onToggleLike: () -> Unit,
-    onSeek: (Long) -> Unit,
-    onToggleShuffle: () -> Unit,
-    onPrev: () -> Unit,
-    onTogglePlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    onOpenSleep: () -> Unit,
-    onOpenSpeed: () -> Unit,
-    onOpenEq: () -> Unit,
-    onLyricsClick: () -> Unit,
-    onTapToFullscreenLyrics: () -> Unit,
-    onChangeLyricsSource: () -> Unit
-) {
-    val pulseAnim = rememberInfiniteTransition(label = "m3ScallopPulse")
-    val lobeDepth by pulseAnim.animateFloat(
-        initialValue = if (state.isPlaying) 0.045f else 0.02f,
-        targetValue = if (state.isPlaying) 0.075f else 0.025f,
-        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "lobeDepth"
-    )
-    val slowSpin by pulseAnim.animateFloat(
-        initialValue = 0f,
-        targetValue = if (state.isPlaying) 360f else 0f,
-        animationSpec = infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Restart),
-        label = "scallopSpin"
-    )
-
-    val scallopedShape = remember(lobeDepth) {
-        androidx.compose.foundation.shape.GenericShape { size, _ ->
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val baseR = minOf(cx, cy) * 0.92f
-            val lobes = 12
-            val steps = 144
-            for (s in 0..steps) {
-                val theta = (s.toFloat() / steps) * (2f * Math.PI.toFloat())
-                val r = baseR * (1f + lobeDepth * kotlin.math.cos(lobes * theta))
-                val x = cx + r * kotlin.math.cos(theta)
-                val y = cy + r * kotlin.math.sin(theta)
-                if (s == 0) moveTo(x, y) else lineTo(x, y)
-            }
-            close()
-        }
-    }
-
-    val playCorner by animateDpAsState(
-        targetValue = if (state.isPlaying) 36.dp else 18.dp,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 340f),
-        label = "m3HeroCorner"
-    )
-
-    val stageColor = Color(
-        red = (palette.primary.red * 0.22f + MaterialTheme.colorScheme.surfaceVariant.red * 0.78f).coerceIn(0f, 1f),
-        green = (palette.primary.green * 0.22f + MaterialTheme.colorScheme.surfaceVariant.green * 0.78f).coerceIn(0f, 1f),
-        blue = (palette.primary.blue * 0.22f + MaterialTheme.colorScheme.surfaceVariant.blue * 0.78f).coerceIn(0f, 1f),
-        alpha = 1f
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Upper Split-Tone Rounded Stage Card
-        Surface(
-            shape = RoundedCornerShape(bottomStart = 42.dp, bottomEnd = 42.dp),
-            color = stageColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1.05f)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_back))
-                        }
-                    }
-                    Surface(
-                        onClick = onOpenQueue,
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.QueueMusic, contentDescription = "Queue")
-                        }
-                    }
-                }
-
-                Spacer(Modifier.weight(1f))
-
-                // Unique 12-Lobe Scalloped Flower Artwork Frame
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth(0.78f)
-                        .aspectRatio(1f)
-                        .scale(artScale)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .rotate(if (state.isPlaying) slowSpin else 0f)
-                            .clip(scallopedShape)
-                            .background(palette.secondary.copy(alpha = 0.35f))
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize(0.92f)
-                            .clip(scallopedShape)
-                    ) {
-                        ArtworkImage(
-                            artUri = song.albumArtUri,
-                            contentDescription = song.title,
-                            cornerRadius = 0.dp,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .rotate(effectiveRotation)
-                        )
-                    }
-                    if (lyricsEnabled) {
-                        InPlaceLyricsBox(parsedLyrics, activeLyricIndex, onTapToFullscreenLyrics, onChangeLyricsSource)
-                    }
-                }
-
-                Spacer(Modifier.weight(1f))
-            }
-        }
-
-        // Lower Expressive Control Deck
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Track Title + Artist + Inline Utility Pills
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    song.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        "${song.artistName} · ${song.albumName}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(onClick = onOpenEq, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Text("EQ", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                        }
-                        Surface(onClick = onOpenSpeed, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Text("${state.playbackSpeed}x", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-                        }
-                        Surface(
-                            onClick = onOpenSleep,
-                            shape = CircleShape,
-                            color = if (state.sleepTimerRemainingSec != null) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Text(
-                                if (state.sleepTimerRemainingSec != null) "${state.sleepTimerRemainingSec / 60}m" else "Timer",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Chunky Wavy Scrubber Capsule
-            val duration = state.durationMs.coerceAtLeast(1L)
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(ShareHelper.formatDuration(state.positionMs), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    Box(modifier = Modifier.weight(1f)) {
-                        SonoraProgressBar(
-                            progress = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
-                            style = ProgressBarStyle.WAVY,
-                            isPlaying = state.isPlaying,
-                            onSeekFraction = { onSeek((it * duration).toLong()) }
-                        )
-                    }
-                    Text(ShareHelper.formatDuration(state.durationMs), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            // Asymmetric Hero Transport Row: Wide Morphing Play/Pause + Paired Skip Squircles
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    onClick = onTogglePlayPause,
-                    shape = RoundedCornerShape(playCorner),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .weight(1.75f)
-                        .height(68.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(R.string.cd_play_pause),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(30.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (state.isPlaying) "Playing" else "Paused",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                }
-                Surface(
-                    onClick = onPrev,
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier
-                        .weight(0.9f)
-                        .height(68.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.cd_previous), tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(28.dp))
-                    }
-                }
-                Surface(
-                    onClick = onNext,
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier
-                        .weight(0.9f)
-                        .height(68.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.cd_next), tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(28.dp))
-                    }
-                }
-            }
-
-            // Bottom Rail: Wide Lyrics Pill + Shuffle + Repeat + Like
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    onClick = onLyricsClick,
-                    shape = CircleShape,
-                    color = if (lyricsEnabled) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Lyrics, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Lyrics", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Surface(
-                    onClick = onToggleShuffle,
-                    shape = CircleShape,
-                    color = if (state.shuffleEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(20.dp))
-                    }
-                }
-                Surface(
-                    onClick = onCycleRepeat,
-                    shape = CircleShape,
-                    color = if (state.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                            contentDescription = "Repeat",
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                Surface(
-                    onClick = onToggleLike,
-                    shape = CircleShape,
-                    color = if (isLiked) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = stringResource(R.string.cd_like),
-                            tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}

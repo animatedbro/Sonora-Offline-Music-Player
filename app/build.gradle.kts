@@ -84,7 +84,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.compose.material.icons)
+    implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.navigation.compose)
 
