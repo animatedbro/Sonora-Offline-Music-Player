@@ -29,7 +29,7 @@ class MediaStoreScanner @Inject constructor(
     private val artworkGenerator: ProceduralArtworkGenerator,
     private val prefsRepo: UserPreferencesRepository
 ) {
-    private val supportedExtensions = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "wma", "alac", "aiff")
+    private val supportedExtensions = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "wma", "alac", "aiff", "eac3", "ec3", "ac3", "dsf", "dff")
 
     suspend fun scanLibrary(forceFullRescan: Boolean = false): Int = withContext(Dispatchers.IO) {
         val existingById = if (forceFullRescan) emptyMap() else songDao.getAllSongsSync().associateBy { it.id }

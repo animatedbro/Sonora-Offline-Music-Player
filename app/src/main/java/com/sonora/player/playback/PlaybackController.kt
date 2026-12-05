@@ -7,7 +7,12 @@ import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.annotation.OptIn
+import androidx.media3.cast.CastPlayer
+import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import com.google.android.gms.cast.framework.CastContext
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
@@ -46,7 +51,9 @@ data class PlaybackUiState(
     val sleepTimerRemainingSec: Int? = null,
     val abLoopPointA: Long? = null,
     val abLoopPointB: Long? = null,
-    val abLoopActive: Boolean = false
+    val abLoopActive: Boolean = false,
+    val isCasting: Boolean = false,
+    val castDeviceName: String? = null
 )
 
 @Singleton
@@ -55,7 +62,8 @@ class PlaybackController @Inject constructor(
     private val musicRepository: MusicRepository,
     private val prefs: UserPreferencesRepository,
     private val audioEffectsManager: AudioEffectsManager,
-    private val playEventLogger: PlayEventLogger
+    private val playEventLogger: PlayEventLogger,
+    private val localCastHttpServer: LocalCastHttpServer
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -67,6 +75,56 @@ class PlaybackController @Inject constructor(
     private var currentQueueSongs: List<SongEntity> = emptyList()
     private var sleepTimerJob: Job? = null
     private var progressJob: Job? = null
+    private var castPlayer: CastPlayer? = null
+    private var castInitialized = false
+
+    @OptIn(UnstableApi::class)
+    fun initCastIfAvailable() {
+        if (castInitialized) return
+        castInitialized = true
+        runCatching {
+            val castCtx = CastContext.getSharedInstance(context)
+            val cp = CastPlayer(castCtx)
+            castPlayer = cp
+            cp.setSessionAvailabilityListener(object : SessionAvailabilityListener {
+                override fun onCastSessionAvailable() {
+                    val deviceName = runCatching {
+                        castCtx.sessionManager.currentCastSession?.castDevice?.friendlyName
+                    }.getOrNull() ?: "Chromecast"
+                    _state.update { it.copy(isCasting = true, castDeviceName = deviceName) }
+                    castCurrentTrack()
+                }
+                override fun onCastSessionUnavailable() {
+                    localCastHttpServer.stop()
+                    _state.update { it.copy(isCasting = false, castDeviceName = null) }
+                }
+            })
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    fun castCurrentTrack() {
+        val cp = castPlayer ?: return
+        if (!cp.isCastSessionAvailable) return
+        val song = _state.value.currentSong ?: return
+        val httpUrl = localCastHttpServer.registerTrack(song.id, song.contentUri, song.mimeType) ?: return
+        mediaController?.pause()
+        val item = MediaItem.Builder()
+            .setMediaId(song.id.toString())
+            .setUri(httpUrl)
+            .setMimeType(song.mimeType.ifBlank { "audio/mpeg" })
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(song.title)
+                    .setArtist(song.artistName)
+                    .setAlbumTitle(song.albumName)
+                    .build()
+            )
+            .build()
+        cp.setMediaItem(item)
+        cp.prepare()
+        cp.play()
+    }
     private val isUiForeground = MutableStateFlow(true)
 
     fun setUiForeground(foreground: Boolean) {

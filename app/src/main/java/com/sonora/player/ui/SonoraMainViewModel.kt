@@ -32,6 +32,8 @@ import com.sonora.player.data.repository.DailyFiveItem
 import com.sonora.player.data.local.entity.SongLyricsEntity
 import com.sonora.player.data.repository.DailyRecommendationRepository
 import com.sonora.player.data.repository.LyricsRepository
+import com.sonora.player.domain.lyrics.LrcMassProgress
+import com.sonora.player.domain.lyrics.LrclibMassDownloader
 import com.sonora.player.data.repository.MusicRepository
 import com.sonora.player.data.repository.PlaylistRepository
 import com.sonora.player.data.repository.SmartPlaylistType
@@ -69,6 +71,7 @@ class SonoraMainViewModel @Inject constructor(
     private val statsRepository: StatsRepository,
     private val backupRepository: BackupRepository,
     private val lyricsRepository: LyricsRepository,
+    private val lrclibMassDownloader: LrclibMassDownloader,
     private val prefsRepo: UserPreferencesRepository
 ) : ViewModel() {
 
@@ -136,6 +139,7 @@ class SonoraMainViewModel @Inject constructor(
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+    val lrcMassProgress: StateFlow<LrcMassProgress> = lrclibMassDownloader.progress
 
     private val _reelsQueue = MutableStateFlow<List<SongEntity>>(emptyList())
     val reelsQueue: StateFlow<List<SongEntity>> = _reelsQueue.asStateFlow()
@@ -379,6 +383,16 @@ class SonoraMainViewModel @Inject constructor(
         }
     }
 
+    fun startMassLrcDownload(treeUri: Uri) {
+        viewModelScope.launch {
+            lrclibMassDownloader.downloadForDirectory(treeUri)
+        }
+    }
+    fun tryLoadEmbeddedLyrics(song: SongEntity) {
+        viewModelScope.launch {
+            lyricsRepository.loadEmbeddedLyrics(song)
+        }
+    }
     fun importLrc(songId: Long, uri: Uri) {
         viewModelScope.launch {
             val res = lyricsRepository.importLrcFromUri(songId, uri)
@@ -488,6 +502,7 @@ class SonoraMainViewModel @Inject constructor(
     fun setAutoResumeOnLaunch(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAutoResumeOnLaunch(enabled) } }
     fun setSmartPreviousRestart(enabled: Boolean) { viewModelScope.launch { prefsRepo.setSmartPreviousRestart(enabled) } }
     fun setReelsDoubleTapLike(enabled: Boolean) { viewModelScope.launch { prefsRepo.setReelsDoubleTapLike(enabled) } }
+    fun setShowQualityBadgesOnPlayer(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowQualityBadgesOnPlayer(enabled) } }
     fun setShowGenreTags(enabled: Boolean) { viewModelScope.launch { prefsRepo.setShowGenreTags(enabled) } }
     fun setConfirmDestructiveActions(enabled: Boolean) { viewModelScope.launch { prefsRepo.setConfirmDestructiveActions(enabled) } }
     fun setAutoBackupEnabled(enabled: Boolean) { viewModelScope.launch { prefsRepo.setAutoBackupEnabled(enabled) } }

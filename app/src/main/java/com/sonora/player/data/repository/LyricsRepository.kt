@@ -106,4 +106,120 @@ class LyricsRepository @Inject constructor(
     suspend fun clearLyrics(songId: Long) {
         songDao.deleteLyrics(songId)
     }
+
+    suspend fun loadEmbeddedLyrics(song: SongEntity): SongLyricsEntity? = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = context.contentResolver.openInputStream(Uri.parse(song.contentUri))?.use { stream ->
+                val maxRead = 1024 * 1024 * 2 // Inspect first 2MB for metadata headers
+                val buf = ByteArray(65536)
+                val out = java.io.ByteArrayOutputStream()
+                var total = 0
+                while (total < maxRead) {
+                    val n = stream.read(buf)
+                    if (n <= 0) break
+                    out.write(buf, 0, n)
+                    total += n
+                }
+                out.toByteArray()
+            } ?: return@runCatching null
+
+            val raw = parseEmbeddedLyricsFromBytes(bytes)?.trim()?.takeIf { it.isNotBlank() } ?: return@runCatching null
+            val entity = SongLyricsEntity(
+                songId = song.id,
+                rawLrc = raw,
+                sourceLabel = "Embedded"
+            )
+            songDao.upsertLyrics(entity)
+            entity
+        }.getOrNull()
+    }
+
+    private fun parseEmbeddedLyricsFromBytes(data: ByteArray): String? {
+        if (data.size < 16) return null
+        // 1. Check ID3v2 ("ID3") USLT frame
+        if (data[0] == 'I'.code.toByte() && data[1] == 'D'.code.toByte() && data[2] == '3'.code.toByte()) {
+            val tagSize = ((data[6].toInt() and 0x7F) shl 21) or
+                ((data[7].toInt() and 0x7F) shl 14) or
+                ((data[8].toInt() and 0x7F) shl 7) or
+                (data[9].toInt() and 0x7F)
+            var pos = 10
+            val limit = minOf(data.size - 10, 10 + tagSize)
+            while (pos + 10 < limit) {
+                val frameId = String(data, pos, 4, Charsets.ISO_8859_1)
+                if (frameId.all { it == '\u0000' }) break
+                val frameSize = ((data[pos + 4].toInt() and 0xFF) shl 24) or
+                    ((data[pos + 5].toInt() and 0xFF) shl 16) or
+                    ((data[pos + 6].toInt() and 0xFF) shl 8) or
+                    (data[pos + 7].toInt() and 0xFF)
+                if (frameSize <= 0 || pos + 10 + frameSize > data.size) break
+                if (frameId == "USLT") {
+                    val payloadStart = pos + 10
+                    val encoding = data[payloadStart].toInt() and 0xFF
+                    // Skip 1 byte encoding + 3 bytes language
+                    var textStart = payloadStart + 4
+                    val frameEnd = payloadStart + frameSize
+                    // Skip content descriptor up to null terminator
+                    if (encoding == 1 || encoding == 2) {
+                        while (textStart + 1 < frameEnd && !(data[textStart] == 0.toByte() && data[textStart + 1] == 0.toByte())) {
+                            textStart += 2
+                        }
+                        textStart += 2
+                    } else {
+                        while (textStart < frameEnd && data[textStart] != 0.toByte()) textStart++
+                        textStart += 1
+                    }
+                    if (textStart < frameEnd) {
+                        val charset = when (encoding) {
+                            1 -> Charsets.UTF_16
+                            2 -> Charsets.UTF_16BE
+                            3 -> Charsets.UTF_8
+                            else -> Charsets.ISO_8859_1
+                        }
+                        return String(data, textStart, frameEnd - textStart, charset).trim('\u0000', ' ')
+                    }
+                }
+                pos += 10 + frameSize
+            }
+        }
+
+        // 2. Scan for Vorbis/FLAC "LYRICS=" or "UNSYNCEDLYRICS="
+        val text = String(data, Charsets.UTF_8)
+        for (marker in listOf("LYRICS=", "UNSYNCEDLYRICS=", "lyrics=", "unsyncedlyrics=")) {
+            val idx = text.indexOf(marker)
+            if (idx >= 4) {
+                val lenIdx = idx - 4
+                val commentLen = (data[lenIdx].toInt() and 0xFF) or
+                    ((data[lenIdx + 1].toInt() and 0xFF) shl 8) or
+                    ((data[lenIdx + 2].toInt() and 0xFF) shl 16) or
+                    ((data[lenIdx + 3].toInt() and 0xFF) shl 24)
+                if (commentLen in (marker.length + 2)..200_000 && lenIdx + 4 + commentLen <= data.size) {
+                    val full = String(data, lenIdx + 4, commentLen, Charsets.UTF_8)
+                    return full.substringAfter('=')
+                }
+            }
+        }
+
+        // 3. Scan for MP4/M4A "©lyr" atom
+        val lyrMarker = byteArrayOf(0xA9.toByte(), 'l'.code.toByte(), 'y'.code.toByte(), 'r'.code.toByte())
+        for (i in 4 until data.size - 24) {
+            if (data[i] == lyrMarker[0] && data[i + 1] == lyrMarker[1] && data[i + 2] == lyrMarker[2] && data[i + 3] == lyrMarker[3]) {
+                // Look for "data" sub-atom within next 16 bytes
+                for (j in i + 4 until minOf(i + 20, data.size - 12)) {
+                    if (data[j] == 'd'.code.toByte() && data[j + 1] == 'a'.code.toByte() && data[j + 2] == 't'.code.toByte() && data[j + 3] == 'a'.code.toByte()) {
+                        val atomSize = ((data[j - 4].toInt() and 0xFF) shl 24) or
+                            ((data[j - 3].toInt() and 0xFF) shl 16) or
+                            ((data[j - 2].toInt() and 0xFF) shl 8) or
+                            (data[j - 1].toInt() and 0xFF)
+                        val strStart = j + 12
+                        val strLen = atomSize - 16
+                        if (strLen > 0 && strStart + strLen <= data.size) {
+                            return String(data, strStart, strLen, Charsets.UTF_8)
+                        }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
 }

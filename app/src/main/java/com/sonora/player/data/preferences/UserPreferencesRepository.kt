@@ -84,6 +84,7 @@ data class UserPreferences(
     val smartPreviousRestart: Boolean = true,
     val reelsDoubleTapLike: Boolean = true,
     val showGenreTags: Boolean = true,
+    val showQualityBadgesOnPlayer: Boolean = true,
     val confirmDestructiveActions: Boolean = true,
     val autoBackupEnabled: Boolean = true,
     val pauseOnVolumeZero: Boolean = false,
@@ -148,6 +149,7 @@ class UserPreferencesRepository @Inject constructor(
         val SMART_PREV = booleanPreferencesKey("smart_previous_restart")
         val REELS_DOUBLE_TAP = booleanPreferencesKey("reels_double_tap_like")
         val SHOW_GENRE_TAGS = booleanPreferencesKey("show_genre_tags")
+        val SHOW_QUALITY_BADGES = booleanPreferencesKey("show_quality_badges")
         val CONFIRM_DESTRUCTIVE = booleanPreferencesKey("confirm_destructive")
         val AUTO_BACKUP = booleanPreferencesKey("auto_backup_enabled")
         val PAUSE_VOL_ZERO = booleanPreferencesKey("pause_on_volume_zero")
@@ -214,6 +216,7 @@ class UserPreferencesRepository @Inject constructor(
             smartPreviousRestart = prefs[Keys.SMART_PREV] ?: true,
             reelsDoubleTapLike = prefs[Keys.REELS_DOUBLE_TAP] ?: true,
             showGenreTags = prefs[Keys.SHOW_GENRE_TAGS] ?: true,
+            showQualityBadgesOnPlayer = prefs[Keys.SHOW_QUALITY_BADGES] ?: true,
             confirmDestructiveActions = prefs[Keys.CONFIRM_DESTRUCTIVE] ?: true,
             autoBackupEnabled = prefs[Keys.AUTO_BACKUP] ?: true,
             pauseOnVolumeZero = prefs[Keys.PAUSE_VOL_ZERO] ?: false,
@@ -329,6 +332,7 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setAutoResumeOnLaunch(enabled: Boolean) { context.dataStore.edit { it[Keys.AUTO_RESUME] = enabled } }
     suspend fun setSmartPreviousRestart(enabled: Boolean) { context.dataStore.edit { it[Keys.SMART_PREV] = enabled } }
     suspend fun setReelsDoubleTapLike(enabled: Boolean) { context.dataStore.edit { it[Keys.REELS_DOUBLE_TAP] = enabled } }
+    suspend fun setShowQualityBadgesOnPlayer(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_QUALITY_BADGES] = enabled } }
     suspend fun setShowGenreTags(enabled: Boolean) { context.dataStore.edit { it[Keys.SHOW_GENRE_TAGS] = enabled } }
     suspend fun setConfirmDestructiveActions(enabled: Boolean) { context.dataStore.edit { it[Keys.CONFIRM_DESTRUCTIVE] = enabled } }
     suspend fun setAutoBackupEnabled(enabled: Boolean) { context.dataStore.edit { it[Keys.AUTO_BACKUP] = enabled } }

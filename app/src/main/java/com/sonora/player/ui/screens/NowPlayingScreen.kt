@@ -72,6 +72,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.material.icons.rounded.DragHandle
+import android.view.ContextThemeWrapper
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.mediarouter.app.MediaRouteButton
+import com.google.android.gms.cast.framework.CastButtonFactory
+import androidx.compose.ui.zIndex
+import com.sonora.player.ui.util.AudioQualityBadge
+import com.sonora.player.ui.util.AudioQualityHelper
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -155,6 +165,16 @@ fun NowPlayingScreen(
     val lyricsEntity by remember(song?.id) {
         if (song != null) viewModel.observeLyrics(song.id) else kotlinx.coroutines.flow.flowOf(null)
     }.collectAsState(initial = null)
+
+    LaunchedEffect(song?.id, lyricsEntity?.id) {
+        if (song != null && lyricsEntity == null) {
+            viewModel.tryLoadEmbeddedLyrics(song)
+        }
+    }
+
+    val qualityBadge by produceState<AudioQualityBadge?>(initialValue = null, song?.id) {
+        value = song?.let { AudioQualityHelper.resolve(context, it) }
+    }
 
     val parsedLyrics = remember(lyricsEntity?.rawLrc) {
         lyricsEntity?.rawLrc?.let { LrcParser.parse(it) }.orEmpty()
@@ -468,37 +488,159 @@ fun NowPlayingScreen(
                 TextButton(onClick = { showTypeLrcDialog = false }) { Text("Cancel") }
             }
         )
+    LaunchedEffect(Unit) {
+        viewModel.playbackController.initCastIfAvailable()
+    }
+
+    if (!showImmersiveLyrics) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (state.isCasting && !state.castDeviceName.isNullOrBlank()) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                ) {
+                    Text(
+                        text = "Casting · ${state.castDeviceName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            AndroidView(
+                factory = { ctx ->
+                    val themed = ContextThemeWrapper(ctx, androidx.appcompat.R.style.Theme_AppCompat_DayNight)
+                    MediaRouteButton(themed).apply {
+                        runCatching { CastButtonFactory.setUpMediaRouteButton(ctx, this) }
+                    }
+                },
+                modifier = Modifier.size(40.dp)
+            )
+        }
+    }
+
+    if (prefs.showQualityBadgesOnPlayer && qualityBadge != null && !showImmersiveLyrics) {
+        val qb = qualityBadge!!
+        Surface(
+            shape = CircleShape,
+            color = if (qb.isAtmos) Color(0xFF00B4D8).copy(alpha = 0.24f) else if (qb.isHiRes) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+            border = BorderStroke(1.dp, if (qb.isAtmos) Color(0xFF00D4FF) else if (qb.isHiRes) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 64.dp)
+        ) {
+            val badgeText = buildString {
+                if (qb.isHiRes && !qb.isAtmos) append("HI-RES · ")
+                append(qb.codec)
+                if (qb.detail.isNotBlank()) append(" · ${qb.detail}")
+            }
+            Text(
+                text = badgeText,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (qb.isAtmos) Color(0xFF80EEFF) else if (qb.isHiRes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+        }
+    }
     }
 
     if (showQueueSheet) {
         ModalBottomSheet(onDismissRequest = { showQueueSheet = false }) {
-            Text("Up Next", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            LazyColumn(modifier = Modifier.height(380.dp)) {
-                itemsIndexed(state.queue) { idx, qSong ->
-                    Row(
+            var draggedIdx by remember { mutableStateOf<Int?>(null) }
+            var dragDeltaY by remember { mutableStateOf(0f) }
+            val rowHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Up Next", style = MaterialTheme.typography.headlineMedium)
+                Text("Hold & drag handle to reorder", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LazyColumn(modifier = Modifier.height(400.dp)) {
+                itemsIndexed(state.queue, key = { idx, s -> "${idx}_${s.id}" }) { idx, qSong ->
+                    val isDragging = draggedIdx == idx
+                    Surface(
+                        color = if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) else Color.Transparent,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                qSong.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (idx == state.currentIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(qSong.artistName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (idx > 0) {
-                            IconButton(onClick = { viewModel.playbackController.moveQueueItem(idx, idx - 1) }) {
-                                Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up")
+                            .zIndex(if (isDragging) 10f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragDeltaY else 0f
+                                scaleX = if (isDragging) 1.02f else 1f
+                                scaleY = if (isDragging) 1.02f else 1f
                             }
-                        }
-                        if (idx < state.queue.lastIndex) {
-                            IconButton(onClick = { viewModel.playbackController.moveQueueItem(idx, idx + 1) }) {
-                                Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down")
+                            .clickable { viewModel.playbackController.jumpToQueueIndex(idx) }
+                            .padding(horizontal = 12.dp, vertical = 2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Rounded.DragHandle,
+                                contentDescription = "Drag to reorder",
+                                tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .padding(end = 12.dp)
+                                    .pointerInput(idx, state.queue.size) {
+                                        detectDragGestures(
+                                            onDragStart = {
+                                                draggedIdx = idx
+                                                dragDeltaY = 0f
+                                                if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onDragEnd = {
+                                                draggedIdx = null
+                                                dragDeltaY = 0f
+                                            },
+                                            onDragCancel = {
+                                                draggedIdx = null
+                                                dragDeltaY = 0f
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragDeltaY += dragAmount.y
+                                                val current = draggedIdx ?: return@detectDragGestures
+                                                if (dragDeltaY > rowHeightPx && current < state.queue.lastIndex) {
+                                                    viewModel.playbackController.moveQueueItem(current, current + 1)
+                                                    draggedIdx = current + 1
+                                                    dragDeltaY -= rowHeightPx
+                                                    if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                } else if (dragDeltaY < -rowHeightPx && current > 0) {
+                                                    viewModel.playbackController.moveQueueItem(current, current - 1)
+                                                    draggedIdx = current - 1
+                                                    dragDeltaY += rowHeightPx
+                                                    if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            }
+                                        )
+                                    }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    qSong.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (idx == state.currentIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(qSong.artistName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

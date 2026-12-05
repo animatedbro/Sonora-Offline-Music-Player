@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Info
@@ -591,6 +592,52 @@ fun SettingsScreen(
                                 }
                             }
                             item {
+                                val lrcProgress by viewModel.lrcMassProgress.collectAsState()
+                                val lrcDirPicker = rememberLauncherForActivityResult(
+                                    contract = ActivityResultContracts.OpenDocumentTree()
+                                ) { uri: Uri? ->
+                                    if (uri != null) {
+                                        viewModel.startMassLrcDownload(uri)
+                                    }
+                                }
+                                BubblySettingCard {
+                                    Text("Mass-Download Synced Lyrics (LRCLIB)", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "Pick a music folder to scan all songs and save matching .lrc files directly beside each track.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    if (lrcProgress.isRunning) {
+                                        val frac = if (lrcProgress.total > 0) lrcProgress.scanned.toFloat() / lrcProgress.total else 0f
+                                        LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            "${lrcProgress.scanned}/${lrcProgress.total} · ${lrcProgress.currentFile}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            "Saved ${lrcProgress.downloaded} · Skipped ${lrcProgress.skipped} · Missed ${lrcProgress.failed}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        lrcProgress.summary?.let { msg ->
+                                            Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                            Spacer(Modifier.height(8.dp))
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { lrcDirPicker.launch(null) },
+                                            shape = CircleShape,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Choose Folder & Download .lrc Lyrics")
+                                        }
+                                    }
+                                }
+                            }
+                            item {
                                 BubblySettingCard {
                                     SettingRow("Rescan library", "Incremental MediaStore & metadata scan") {
                                         viewModel.onPermissionGrantedAndScan(forceFull = true)
@@ -742,6 +789,12 @@ fun SettingsScreen(
                                         subtitle = "Display genre labels across player & discovery cards",
                                         checked = prefs.showGenreTags,
                                         onCheckedChange = { viewModel.setShowGenreTags(it) }
+                                    )
+                                    SettingToggleRow(
+                                        title = "Show quality badges on player",
+                                        subtitle = "Display codec, sample rate & Hi-Res / Atmos badge in Now Playing",
+                                        checked = prefs.showQualityBadgesOnPlayer,
+                                        onCheckedChange = { viewModel.setShowQualityBadgesOnPlayer(it) }
                                     )
                                     SettingToggleRow(
                                         title = "Confirm destructive actions",
