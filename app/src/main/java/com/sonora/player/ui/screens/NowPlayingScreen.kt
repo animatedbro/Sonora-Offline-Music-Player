@@ -778,7 +778,7 @@ fun NowPlayingScreen(
                 Surface(onClick = { showMoreSheet = false; showLyricsSourceDialog = true }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Text("Lyrics Source & Sync", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                 }
-                Surface(onClick = { showMoreSheet = false; ShareHelper.shareSongLocally(npContext, song) }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { showMoreSheet = false; song?.let { ShareHelper.shareSongLocally(npContext, it) } }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Text("Share Song", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                 }
                 Spacer(Modifier.height(12.dp))

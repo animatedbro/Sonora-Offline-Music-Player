@@ -42,10 +42,8 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,7 +89,7 @@ import com.sonora.player.ui.util.ShareHelper
 import kotlin.math.PI
 import kotlin.math.sin
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun M3ExpressiveTitleBlock(
     title: String,
@@ -192,7 +190,6 @@ fun M3ExpressiveTitleBlock(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun M3ExpressiveFavoriteButton(
     isLiked: Boolean,
@@ -202,7 +199,6 @@ fun M3ExpressiveFavoriteButton(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val motion = remember { MotionScheme.expressive() }
     val morph = remember {
         Morph(M3ExpressiveShapes.Circle, M3ExpressiveShapes.Cookie4Sided)
     }
@@ -211,12 +207,12 @@ fun M3ExpressiveFavoriteButton(
 
     val morphProgress by animateFloatAsState(
         targetValue = if (isLiked) 1f else 0f,
-        animationSpec = if (reduceMotion) tween(0) else motion.defaultSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.defaultSpatialSpec(),
         label = "fav_morph"
     )
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 0.88f else if (isLiked) 1.04f else 1f,
-        animationSpec = if (reduceMotion) tween(0) else motion.fastSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.fastSpatialSpec(),
         label = "fav_scale"
     )
 
@@ -264,7 +260,6 @@ fun M3ExpressiveFavoriteButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun M3ExpressiveWavySeekBar(
     positionMs: Long,
@@ -276,7 +271,6 @@ fun M3ExpressiveWavySeekBar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val motion = remember { MotionScheme.expressive() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
@@ -298,17 +292,17 @@ fun M3ExpressiveWavySeekBar(
 
     val waveAmplitudeDp by animateDpAsState(
         targetValue = if (isPlaying && !reduceMotion) 5.dp else 0.dp,
-        animationSpec = if (reduceMotion) tween(0) else motion.defaultSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.defaultSpatialSpec(),
         label = "wave_amp"
     )
     val thumbWidthDp by animateDpAsState(
         targetValue = if (isDragging) 8.dp else 6.dp,
-        animationSpec = if (reduceMotion) tween(0) else motion.fastSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.fastSpatialSpec(),
         label = "thumb_w"
     )
     val thumbHeightDp by animateDpAsState(
         targetValue = if (isDragging) 42.dp else 36.dp,
-        animationSpec = if (reduceMotion) tween(0) else motion.fastSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.fastSpatialSpec(),
         label = "thumb_h"
     )
 
@@ -478,7 +472,6 @@ fun M3ExpressiveWavySeekBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun M3ExpressiveMainControls(
     isPlaying: Boolean,
@@ -489,7 +482,6 @@ fun M3ExpressiveMainControls(
     onNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val motion = remember { MotionScheme.expressive() }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -502,7 +494,6 @@ fun M3ExpressiveMainControls(
             containerColor = colors.surfaceContainerHigh,
             contentColor = colors.onSurface,
             height = 72.dp,
-            motion = motion,
             reduceMotion = reduceMotion,
             onClick = onPrev,
             modifier = Modifier.weight(1f)
@@ -511,7 +502,6 @@ fun M3ExpressiveMainControls(
         PlayPauseMorphButton(
             isPlaying = isPlaying,
             colors = colors,
-            motion = motion,
             reduceMotion = reduceMotion,
             onClick = onTogglePlayPause,
             modifier = Modifier.weight(2f)
@@ -523,7 +513,6 @@ fun M3ExpressiveMainControls(
             containerColor = colors.surfaceContainerHigh,
             contentColor = colors.onSurface,
             height = 72.dp,
-            motion = motion,
             reduceMotion = reduceMotion,
             onClick = onNext,
             modifier = Modifier.weight(1f)
@@ -531,7 +520,6 @@ fun M3ExpressiveMainControls(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SquishTransportButton(
     icon: ImageVector,
@@ -539,7 +527,6 @@ private fun SquishTransportButton(
     containerColor: Color,
     contentColor: Color,
     height: Dp,
-    motion: MotionScheme,
     reduceMotion: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -550,12 +537,12 @@ private fun SquishTransportButton(
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.93f else 1f,
-        animationSpec = if (reduceMotion) tween(0) else motion.fastSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.fastSpatialSpec(),
         label = "transport_scale"
     )
     val cornerDp by animateDpAsState(
         targetValue = if (isPressed) 18.dp else 28.dp,
-        animationSpec = if (reduceMotion) tween(0) else motion.fastSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.fastSpatialSpec(),
         label = "transport_corner"
     )
     val shape = RoundedCornerShape(cornerDp)
@@ -591,12 +578,10 @@ private fun SquishTransportButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PlayPauseMorphButton(
     isPlaying: Boolean,
     colors: M3ExpressiveColorScheme,
-    motion: MotionScheme,
     reduceMotion: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -607,12 +592,12 @@ private fun PlayPauseMorphButton(
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.93f else 1f,
-        animationSpec = if (reduceMotion) tween(0) else motion.fastSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.fastSpatialSpec(),
         label = "play_scale"
     )
     val cornerDp by animateDpAsState(
         targetValue = if (isPressed) 20.dp else if (isPlaying) 24.dp else 40.dp,
-        animationSpec = if (reduceMotion) tween(0) else motion.defaultSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.defaultSpatialSpec(),
         label = "play_corner"
     )
     val shape = RoundedCornerShape(cornerDp)
@@ -657,7 +642,6 @@ private fun PlayPauseMorphButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun M3ExpressiveSecondaryRail(
     shuffleEnabled: Boolean,
@@ -671,7 +655,6 @@ fun M3ExpressiveSecondaryRail(
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val motion = remember { MotionScheme.expressive() }
     val repeatIcon = if (repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat
     val repeatActive = repeatMode != 0
 
@@ -688,7 +671,6 @@ fun M3ExpressiveSecondaryRail(
             activeContent = colors.onSecondaryContainer,
             inactiveContainer = colors.surfaceContainer,
             inactiveContent = colors.onSurfaceVariant,
-            motion = motion,
             reduceMotion = reduceMotion,
             onClick = onToggleShuffle,
             modifier = Modifier.weight(1f)
@@ -706,7 +688,6 @@ fun M3ExpressiveSecondaryRail(
             activeContent = colors.onSecondaryContainer,
             inactiveContainer = colors.surfaceContainer,
             inactiveContent = colors.onSurfaceVariant,
-            motion = motion,
             reduceMotion = reduceMotion,
             onClick = onCycleRepeat,
             modifier = Modifier.weight(1f)
@@ -720,7 +701,6 @@ fun M3ExpressiveSecondaryRail(
             activeContent = colors.onTertiaryContainer,
             inactiveContainer = colors.surfaceContainer,
             inactiveContent = colors.onSurfaceVariant,
-            motion = motion,
             reduceMotion = reduceMotion,
             onClick = onToggleLyrics,
             modifier = Modifier.weight(1f)
@@ -734,7 +714,6 @@ fun M3ExpressiveSecondaryRail(
             activeContent = colors.onSecondaryContainer,
             inactiveContainer = colors.surfaceContainer,
             inactiveContent = colors.onSurfaceVariant,
-            motion = motion,
             reduceMotion = reduceMotion,
             onClick = onOpenQueue,
             modifier = Modifier.weight(1f)
@@ -742,7 +721,6 @@ fun M3ExpressiveSecondaryRail(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SecondaryRailToggle(
     icon: ImageVector,
@@ -752,7 +730,6 @@ private fun SecondaryRailToggle(
     activeContent: Color,
     inactiveContainer: Color,
     inactiveContent: Color,
-    motion: MotionScheme,
     reduceMotion: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -763,12 +740,12 @@ private fun SecondaryRailToggle(
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = if (reduceMotion) tween(0) else motion.fastSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.fastSpatialSpec(),
         label = "rail_scale"
     )
     val cornerDp by animateDpAsState(
         targetValue = if (selected) 16.dp else 28.dp,
-        animationSpec = if (reduceMotion) tween(0) else motion.defaultSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.defaultSpatialSpec(),
         label = "rail_corner"
     )
     val shape = RoundedCornerShape(cornerDp)

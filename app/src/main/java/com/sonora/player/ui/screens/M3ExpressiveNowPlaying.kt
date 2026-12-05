@@ -34,10 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,7 +76,6 @@ import com.sonora.player.ui.util.AudioQualityBadge
 import com.sonora.player.ui.util.AudioQualityHelper
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun M3ExpressiveNowPlayingLayout(
     song: SongEntity,
@@ -338,7 +335,6 @@ private fun M3ExpressiveTopBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun M3ExpressiveArtStage(
     song: SongEntity,
@@ -352,7 +348,6 @@ private fun M3ExpressiveArtStage(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val motion = remember { MotionScheme.expressive() }
 
     val haloPolygon = remember(song.id) { M3ExpressiveShapes.haloShapeForSong(song.id) }
     val haloMorph = remember(haloPolygon) {
@@ -360,7 +355,7 @@ private fun M3ExpressiveArtStage(
     }
     val haloMorphProgress by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0f,
-        animationSpec = if (reduceMotion) tween(0) else motion.defaultSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.defaultSpatialSpec(),
         label = "halo_morph"
     )
     val haloShape = remember(haloMorph, haloMorphProgress) {
@@ -375,7 +370,7 @@ private fun M3ExpressiveArtStage(
     LaunchedEffect(song.id) {
         if (!reduceMotion) {
             trackPulseScale.snapTo(0.94f)
-            trackPulseScale.animateTo(1f, animationSpec = motion.defaultSpatialSpec())
+            trackPulseScale.animateTo(1f, animationSpec = M3ExpressiveMotion.defaultSpatialSpec())
         }
     }
 
@@ -383,7 +378,7 @@ private fun M3ExpressiveArtStage(
     val swipeThresholdPx = with(density) { 72.dp.toPx() }
     val animatedDragX by animateFloatAsState(
         targetValue = dragOffsetX,
-        animationSpec = if (reduceMotion) tween(0) else motion.fastSpatialSpec(),
+        animationSpec = if (reduceMotion) tween(0) else M3ExpressiveMotion.fastSpatialSpec(),
         label = "art_swipe_x"
     )
 

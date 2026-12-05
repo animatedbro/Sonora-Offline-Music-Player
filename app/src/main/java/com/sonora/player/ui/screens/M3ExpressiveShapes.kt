@@ -6,6 +6,8 @@ import android.graphics.Path as AndroidPath
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -173,4 +175,16 @@ fun rememberHaloRotationState(
     }
 
     return rotation.asState()
+}
+
+object M3ExpressiveMotion {
+    fun <T> fastSpatialSpec(): SpringSpec<T> = spring(
+        dampingRatio = 0.62f,
+        stiffness = 800f
+    )
+
+    fun <T> defaultSpatialSpec(): SpringSpec<T> = spring(
+        dampingRatio = 0.68f,
+        stiffness = 380f
+    )
 }
